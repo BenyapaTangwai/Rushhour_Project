@@ -1,3 +1,20 @@
+<?php
+// ดึงข้อมูลสถิติจากฐานข้อมูลเพื่อแสดงในหน้า Dashboard
+include 'db.php';
+
+// รวบรวมจำนวนรายการแจ้งปัญหา และนับ F/W
+$total_sql = "SELECT COUNT(*) AS total,
+                     SUM(grade='F') AS f_count,
+                     SUM(grade='W') AS w_count
+              FROM student_records";
+$result = $conn->query($total_sql);
+$stats = $result ? $result->fetch_assoc() : ['total'=>0,'f_count'=>0,'w_count'=>0];
+
+$totalRecords = $stats['total'];
+$fCount = $stats['f_count'];
+$wCount = $stats['w_count'];
+?>
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -209,8 +226,8 @@
                 <div class="stat-card">
                     <div class="stat-icon"><i class="bi bi-journal-check"></i></div>
                     <div>
-                        <h6 class="text-muted mb-1">หน่วยกิตสะสม</h6>
-                        <h2 class="mb-0 fw-bold">85 <span class="fs-6 text-muted fw-normal">/ 144</span></h2>
+                        <h6 class="text-muted mb-1">จำนวนผู้แจ้งปัญหา</h6>
+                        <h2 class="mb-0 fw-bold"><?php echo $totalRecords; ?></h2>
                     </div>
                 </div>
             </div>
@@ -218,8 +235,8 @@
                 <div class="stat-card">
                     <div class="stat-icon" style="background: #FFF3E0; color: #E65100;"><i class="bi bi-graph-down-arrow"></i></div>
                     <div>
-                        <h6 class="text-muted mb-1">เกรดเฉลี่ย (GPAX)</h6>
-                        <h2 class="mb-0 fw-bold text-danger">1.95 <span class="badge bg-danger fs-6 ms-2">เฝ้าระวัง</span></h2>
+                        <h6 class="text-muted mb-1">F / W ที่รายงาน</h6>
+                        <h2 class="mb-0 fw-bold text-danger"><?php echo $fCount; ?> F <span class="fs-6 text-muted fw-normal">/ <?php echo $wCount; ?> W</span></h2>
                     </div>
                 </div>
             </div>
@@ -230,11 +247,51 @@
                 <h2 class="fw-bold mb-2"><i class="bi bi-magic"></i> ถึงเวลาจัดตารางเทอม 2/2568</h2>
                 <p class="mb-0 fs-5 opacity-75">ให้ระบบคำนวณแผนการเรียนที่สมดุลที่สุด เพื่อดึงเกรดและป้องกันการพ้นสภาพ</p>
             </div>
-            <div>
-                <button class="btn-ai shadow-sm">
+            <div class="d-flex align-items-center gap-2">
+                <input type="text" id="inputFailedCourse" class="form-control" style="max-width:200px;" placeholder="รหัสวิชาที่ติด F/W">
+                <button id="btnGeneratePlan" class="btn-ai shadow-sm">
                     ✨ ให้ AI สร้างแผนการเรียน
                 </button>
             </div>
+        </div>
+
+        <div class="mt-3">
+            <a href="form.php" class="btn btn-outline-dark">แจ้งปัญหา/กรอกข้อมูลใหม่</a>
+        </div>
+        <div class="mt-3">
+            <div class="alert alert-warning py-2">
+                <strong>หมายเหตุ:</strong> ฟีเจอร์ "AI สร้างแผน" จำเป็นต้องรัน Python backend ที่ <code>app.py</code> (พอร์ต 5000) ก่อน
+                <br>รันคำสั่งในเทอร์มินัล: <code>python app.py</code>
+            </div>
+        </div>
+
+        <?php if ($totalRecords > 0): ?>
+        <div class="mt-4">
+            <h5 class="fw-bold mb-3">รายการล่าสุด</h5>
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>รหัสนิสิต</th><th>รหัสวิชา</th><th>เกรด</th></tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $recent_sql = "SELECT student_id, failed_course, grade FROM student_records LIMIT 5";
+                    $res = $conn->query($recent_sql);
+                    while ($row = $res->fetch_assoc()) {
+                        echo "<tr><td>{$row['student_id']}</td><td>{$row['failed_course']}</td><td>{$row['grade']}</td></tr>";
+                    }
+                    ?>
+                </tbody>
+            </table>
+        </div>
+
+        <?php endif; ?>
+
+        <!-- ส่วนแสดงผลแผนการเรียนจาก AI -->
+        <div id="planResult" class="mt-5" style="display:none;">
+            <h5 class="fw-bold mb-3">แผนการเรียนที่ AI แนะนำ</h5>
+            <div id="planMessage" class="mb-2"></div>
+            <ul id="planList" class="list-group"></ul>
+            <button id="downloadPlan" class="btn btn-sm btn-outline-secondary mt-3" style="display:none;">ดาวน์โหลดแผน (JSON)</button>
         </div>
 
         <div class="mt-4">
@@ -340,6 +397,79 @@
         // กดปุ่ม Enter ในคีย์บอร์ดเพื่อส่งข้อความ
         document.getElementById('chatInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') sendMessage();
+        });
+
+        // ฟังก์ชันติดต่อ endpoint สร้างตารางเรียน
+        async function generatePlan() {
+            const chatBox = document.getElementById('chatBox');
+            // อ่านวิชาที่ผู้ใช้กรอก (ถ้ามี)
+            const failedCourse = document.getElementById('inputFailedCourse').value.trim();
+            // แสดงสถานะกำลังคำนวณ
+            chatBox.innerHTML += `<div class="msg-bubble msg-ai text-muted" style="font-style: italic;">กำลังสร้างแผนการเรียนให้คุณ... ⏳</div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+            try {
+                const resp = await fetch('http://localhost:5000/api/plan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ failed_course: failedCourse })
+                });
+                if (!resp.ok) throw new Error(`status ${resp.status}`);
+                const data = await resp.json();
+                // ลบข้อความสถานะออก
+                const last = chatBox.querySelector('.msg-ai.text-muted');
+                if (last) last.remove();
+                chatBox.innerHTML += `<div class="msg-bubble msg-ai">${data.message}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+                // แสดงผลในแผนบนหน้าเว็บ
+                const planSection = document.getElementById('planResult');
+                const planMsgEl = document.getElementById('planMessage');
+                const planListEl = document.getElementById('planList');
+                planMsgEl.textContent = data.message;
+                planListEl.innerHTML = '';
+                if (Array.isArray(data.plan)) {
+                    data.plan.forEach(item => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item';
+                        li.textContent = item;
+                        planListEl.appendChild(li);
+                    });
+                }
+                planSection.style.display = 'block';
+                // เปิดปุ่มดาวน์โหลดพร้อมข้อมูล
+                const downloadBtn = document.getElementById('downloadPlan');
+                downloadBtn.style.display = 'inline-block';
+                downloadBtn.onclick = () => {
+                    const blob = new Blob([JSON.stringify(data.plan, null, 2)], {type: 'application/json'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'plan.json';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                };
+            } catch (err) {
+                // log error for debugging
+                console.error('plan fetch failed', err);
+                const last = chatBox.querySelector('.msg-ai.text-muted');
+                if (last) last.remove();
+                // ถ้าเรียกไม่สำเร็จ ให้ตอบกลับด้วย mock ของเราเอง
+                let mock = 'ระบบ AI ยังไม่พร้อมสร้างแผนครับ ลองรัน backend python ก่อน 😊';
+                if (failedCourse) {
+                    mock = `ไม่สามารถสร้างแผนได้ แต่ถ้าคุณติด ${failedCourse} ลองเรียน GenEd เพื่อ Balance ดูนะ`; 
+                }
+                chatBox.innerHTML += `<div class="msg-bubble msg-ai">${mock}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+        // เลือกให้ AI สร้างแผนการเรียนเมื่อกดปุ่มด้านบน
+        document.getElementById('btnGeneratePlan').addEventListener('click', function() {
+            // เปิดหน้าต่างแชทก่อน
+            const popup = document.getElementById('aiChatPopup');
+            if (popup.style.display !== 'flex') toggleChat();
+            // เรียก endpoint สร้างแผน
+            setTimeout(generatePlan, 300);
         });
     </script>
 </body>

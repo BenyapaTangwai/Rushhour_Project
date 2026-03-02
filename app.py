@@ -37,6 +37,23 @@ def chat_with_ai():
         print(f"Error: {e}")
         return jsonify({"reply": "ระบบ AI ของผมกำลังพักประมวลผลแป๊บนึงครับ (เชื่อมต่อ API ไม่สำเร็จ) ลองถามใหม่ดูนะ 😅"})
 
+
+# endpoint ใหม่สำหรับสร้างแผนการเรียนแบบง่าย ๆ
+@app.route('/api/plan', methods=['POST'])
+def generate_plan():
+    data = request.json or {}
+    failed_course = data.get('failed_course', '')
+    # ตัวอย่าง heuristic: หากมีวิชาที่ F/W ให้นำมารวมในแผนและเพิ่ม GenEd เพื่อ Balance
+    plan_courses = []
+    if failed_course:
+        plan_courses.append(failed_course + " (เรียนซ้ำ)")
+    # เติมวิชา GenEd สมมติ
+    plan_courses.extend(["02001000 GenEd English", "02102000 GenEd Mind & Life"])
+
+    message = "ผมจัดตารางเบื้องต้นให้ตามนี้: " + ", ".join(plan_courses)
+    return jsonify({"plan": plan_courses, "message": message})
+
+
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
 
