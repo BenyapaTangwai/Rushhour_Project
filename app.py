@@ -7,11 +7,11 @@ app = Flask(__name__)
 CORS(app) # ยอมรับการเชื่อมต่อจากหน้าเว็บ
 
 # 1. ใส่ API Key ของคุณตรงนี้
-GOOGLE_API_KEY = "Ygen-lang-client-0314602516"
+GOOGLE_API_KEY = "AIzaSyCwKspiIFYPWhTcHfvaxm2FuHShhqVI7PM"
 genai.configure(api_key=GOOGLE_API_KEY)
 
 # 2. เลือกโมเดล Gemini Flash เพราะตอบสนองไว เหมาะกับแชทบอท
-model = genai.GenerativeModel('gemini-1.5-flash')
+model = genai.GenerativeModel('gemini-2.5-flash')
 
 @app.route('/api/chat', methods=['POST'])
 def chat_with_ai():
@@ -39,3 +39,6 @@ def chat_with_ai():
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
+
+
+    
