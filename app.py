@@ -1,24 +1,20 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import google.generativeai as genai
-import os
+from google import genai  # ใช้ไลบรารีตัวใหม่ล่าสุด
 
 app = Flask(__name__)
-CORS(app) # ยอมรับการเชื่อมต่อจากหน้าเว็บ
+CORS(app)
 
-# 1. ใส่ API Key ของคุณตรงนี้
+# 1. API Key ของคุณ
 GOOGLE_API_KEY = "AIzaSyCwKspiIFYPWhTcHfvaxm2FuHShhqVI7PM"
-genai.configure(api_key=GOOGLE_API_KEY)
-
-# 2. เลือกโมเดล Gemini Flash เพราะตอบสนองไว เหมาะกับแชทบอท
-model = genai.GenerativeModel('gemini-2.5-flash')
+client = genai.Client(api_key=GOOGLE_API_KEY)  # เรียกใช้ Client แบบใหม่
 
 @app.route('/api/chat', methods=['POST'])
 def chat_with_ai():
     data = request.json
     user_message = data.get('message', '')
 
-    # 3. System Prompt: กำหนดบทบาทให้ AI เข้ากับ Theme "AI for Gen Z Lifestyle @KU"
+    # System Prompt: กำหนดบทบาทให้ AI
     prompt = f"""
     คุณคือ 'Rush Hour AI Coach' เป็นผู้ช่วยอัจฉริยะในระบบแนะนำวิถีการเรียนใหม่เพื่อลดโอกาสพ้นสภาพนิสิต ของมหาวิทยาลัยเกษตรศาสตร์ 
     พัฒนาโดยทีม Rush Hour คุณมีหน้าที่:
@@ -31,31 +27,32 @@ def chat_with_ai():
     """
 
     try:
-        response = model.generate_content(prompt)
+        # ใช้โมเดล gemini-2.5-flash ผ่าน syntax ใหม่
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=prompt
+        )
         return jsonify({"reply": response.text})
     except Exception as e:
         print(f"Error: {e}")
-        return jsonify({"reply": "ระบบ AI ของผมกำลังพักประมวลผลแป๊บนึงครับ (เชื่อมต่อ API ไม่สำเร็จ) ลองถามใหม่ดูนะ 😅"})
+        return jsonify({"reply": "ระบบ AI ของผมกำลังพักประมวลผลแป๊บนึงครับ ลองถามใหม่ดูนะ 😅"})
 
 
-# endpoint ใหม่สำหรับสร้างแผนการเรียนแบบง่าย ๆ
+# endpoint สำหรับสร้างแผนการเรียน
 @app.route('/api/plan', methods=['POST'])
 def generate_plan():
     data = request.json or {}
     failed_course = data.get('failed_course', '')
-    # ตัวอย่าง heuristic: หากมีวิชาที่ F/W ให้นำมารวมในแผนและเพิ่ม GenEd เพื่อ Balance
+    
     plan_courses = []
     if failed_course:
-        plan_courses.append(failed_course + " (เรียนซ้ำ)")
-    # เติมวิชา GenEd สมมติ
-    plan_courses.extend(["02001000 GenEd English", "02102000 GenEd Mind & Life"])
+        plan_courses.append(failed_course + " (เรียนซ้ำเพื่อแก้ F/W)")
+    
+    plan_courses.extend(["02001000 GenEd English (ดึงเกรด)", "02102000 GenEd Mind & Life (ลดความเครียด)"])
 
-    message = "ผมจัดตารางเบื้องต้นให้ตามนี้: " + ", ".join(plan_courses)
+    message = "นี่คือแผนการเรียนที่ผมจัดให้แบบ Balance ที่สุดครับ: " + ", ".join(plan_courses)
     return jsonify({"plan": plan_courses, "message": message})
 
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
-
-
-    
