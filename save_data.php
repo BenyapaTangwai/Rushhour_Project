@@ -1,31 +1,36 @@
 <?php
-// 1. ดึงไฟล์เชื่อมต่อฐานข้อมูลมาใช้
 include 'db.php';
 
-// 2. เช็คว่ามีการส่งข้อมูลแบบ POST มาจากฟอร์มหรือไม่
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
-    // 3. รับค่าตัวแปรที่ส่งมาจาก form.php
     $student_id = $_POST['student_id'];
     $failed_course = $_POST['failed_course'];
     $grade = $_POST['grade'];
 
-    // 4. เขียนคำสั่ง SQL เพื่อเพิ่มข้อมูลลงตาราง student_records
-    $sql = "INSERT INTO student_records (student_id, failed_course, grade) 
-            VALUES ('$student_id', '$failed_course', '$grade')";
-
-    // 5. สั่งรัน SQL และเช็คผลลัพธ์
-    if ($conn->query($sql) === TRUE) {
-        $message = "บันทึกข้อมูลเข้าระบบสำเร็จ! AI กำลังเตรียมวิเคราะห์เส้นทางให้คุณ";
-        $alert_type = "alert-success";
-        $icon = "bi-check-circle-fill";
+    // แปลงโค้ดเป็น mysqli ให้เข้ากับ Aiven
+    $sql = "INSERT INTO student_records (student_id, failed_course, grade) VALUES (?, ?, ?)";
+    $stmt = mysqli_prepare($conn, $sql);
+    
+    if ($stmt) {
+        // ผูกค่าตัวแปร (s = string)
+        mysqli_stmt_bind_param($stmt, "sss", $student_id, $failed_course, $grade);
+        
+        if (mysqli_stmt_execute($stmt)) {
+            $message = "บันทึกข้อมูลขึ้นคลาวด์ Aiven สำเร็จ! AI กำลังเตรียมวิเคราะห์เส้นทางให้คุณ";
+            $alert_type = "alert-success";
+            $icon = "bi-check-circle-fill";
+        } else {
+            $message = "เกิดข้อผิดพลาดในการบันทึก: " . mysqli_error($conn);
+            $alert_type = "alert-danger";
+            $icon = "bi-exclamation-triangle-fill";
+        }
+        mysqli_stmt_close($stmt);
     } else {
-        $message = "เกิดข้อผิดพลาดในการบันทึก: " . $conn->error;
+        $message = "เตรียมคำสั่ง SQL พัง: " . mysqli_error($conn);
         $alert_type = "alert-danger";
         $icon = "bi-exclamation-triangle-fill";
     }
 } else {
-    // ดักไว้เผื่อมีคนแอบพิมพ์ URL เข้ามาหน้านี้ตรงๆ โดยไม่ผ่านฟอร์ม
     header("Location: form.php");
     exit();
 }
@@ -41,31 +46,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
         body { background-color: #F8FAF9; }
-        .result-box {
-            max-width: 500px;
-            margin: 100px auto;
-            padding: 40px;
-            border-radius: 16px;
-            background: white;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-            text-align: center;
-        }
+        .result-box { max-width: 500px; margin: 100px auto; padding: 40px; border-radius: 16px; background: white; box-shadow: 0 10px 30px rgba(0,0,0,0.05); text-align: center; }
         .btn-custom { background-color: #006A31; color: white; border-radius: 50px; padding: 10px 30px; }
         .btn-custom:hover { background-color: #004d23; color: white; }
     </style>
 </head>
 <body>
-
     <div class="container">
         <div class="result-box border-top border-5 <?php echo $alert_type == 'alert-success' ? 'border-success' : 'border-danger'; ?>">
             <i class="bi <?php echo $icon; ?> <?php echo $alert_type == 'alert-success' ? 'text-success' : 'text-danger'; ?>" style="font-size: 4rem;"></i>
             <h3 class="mt-3 fw-bold">สถานะการทำงาน</h3>
             <p class="text-muted mt-2 mb-4 fs-5"><?php echo $message; ?></p>
-            
             <a href="index.php" class="btn btn-custom me-2">ไปหน้า Dashboard</a>
             <a href="form.php" class="btn btn-outline-dark rounded-pill px-4">กรอกข้อมูลเพิ่ม</a>
         </div>
     </div>
-
 </body>
 </html>

@@ -1,14 +1,17 @@
 <?php
-$servername = "localhost";
-$username = "root"; 
-$password = ""; 
-$dbname = "rushhour_db"; 
+// ข้อมูลจาก Aiven
+$host = "rushhour-db-rushhour1234.j.aivencloud.com";
+$user = "avnadmin"; // ชื่อ user เริ่มต้นของ Aiven
+$password = 'AVNS_UVbgvb_xiQ6NILZfPgJ'; // อย่าลืมเปลี่ยนตรงนี้นะครับ!
+$dbname = "defaultdb";
+$port = 22554;
 
-$conn = new mysqli($servername, $username, $password, $dbname);
+// สร้างการเชื่อมต่อ (ใช้ mysqli_init เพราะ Aiven บังคับใช้ความปลอดภัยแบบ SSL)
+$conn = mysqli_init();
+mysqli_real_connect($conn, $host, $user, $password, $dbname, $port, NULL, MYSQLI_CLIENT_SSL);
 
-if ($conn->connect_error) {
-    die("พังครับพี่ เชื่อมต่อฐานข้อมูลไม่ได้: " . $conn->connect_error);
+// เช็กว่ารอดไหม
+if (mysqli_connect_errno()) {
+    die("พังครับพี่ เชื่อมต่อ Aiven ไม่ได้: " . mysqli_connect_error());
 }
-//echo "เชื่อมต่อฐานข้อมูลสำเร็จ!"; // ปิดข้อความเมื่อรวมไฟล์เพื่อไม่ให้แสดงผลทุกหน้า
- 
 ?>
