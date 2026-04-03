@@ -227,10 +227,10 @@ $wCount = $stats['w_count'];
         <!-- Sidebar -->
         <nav class="sidebar">
             <div class="sidebar-header">
-                <img src="https://ui-avatars.com/api/?name=Benyapa&background=00a651&color=fff" alt="UserAvatar">
-                <div class="user-info">
-                    <strong>เบญญาภา ตังวาย</strong>
-                    <small>นิสิตปัจจุบัน</small>
+                <i class="bi bi-compass fs-1 text-white"></i>
+                <div class="user-info ms-2">
+                    <strong class="text-white fs-5">StudyPath</strong><br>
+                    <small class="text-light text-opacity-75">ระบบแนะนำการเรียน</small>
                 </div>
             </div>
             <ul class="components">
@@ -247,7 +247,6 @@ $wCount = $stats['w_count'];
                 <div class="d-flex align-items-center gap-4">
                     <i class="bi bi-bell-fill fs-5"></i>
                     <span>TH <i class="bi bi-chevron-down"></i></span>
-                    <span>6730202271 นางสาว เบญญาภา ตังวาย <i class="bi bi-power ms-2 fs-5"></i></span>
                 </div>
             </nav>
 
@@ -326,14 +325,14 @@ $wCount = $stats['w_count'];
             <button id="downloadPlan" class="btn btn-sm btn-outline-secondary mt-3" style="display:none;">ดาวน์โหลดแผน (JSON)</button>
         </div>
 
-        <div class="mt-4">
+        <div class="mt-4" id="criticalAlertContainer" style="display:none;">
             <h5 class="fw-bold text-secondary mb-3">ข้อควรระวัง (สายวิชาวิกฤต)</h5>
             <div class="alert-horizontal">
                 <div class="d-flex align-items-center gap-3">
                     <i class="bi bi-exclamation-triangle-fill text-warning fs-3"></i>
                     <div>
-                        <h6 class="fw-bold mb-1">Data Structures (ต้องลงซ้ำ)</h6>
-                        <p class="text-muted mb-0 small">หากไม่ผ่านในเทอมนี้ จะไม่สามารถลงเรียน Algorithm Analysis ในเทอมหน้าได้</p>
+                        <h6 class="fw-bold mb-1" id="criticalTitle">Data Structures (ต้องลงซ้ำ)</h6>
+                        <p class="text-muted mb-0 small" id="criticalDesc">หากไม่ผ่านในเทอมนี้ จะไม่สามารถลงเรียน Algorithm Analysis ในเทอมหน้าได้</p>
                     </div>
                 </div>
                 <button class="btn btn-outline-dark btn-sm rounded-pill px-3">ดูโครงสร้างวิชา</button>
@@ -466,9 +465,19 @@ $wCount = $stats['w_count'];
                     data.plan.forEach(item => {
                         const li = document.createElement('li');
                         li.className = 'list-group-item';
-                        li.textContent = item;
+                        let diffStars = '⭐'.repeat(item.difficulty || 0);
+                        li.innerHTML = `<strong>${item.id} ${item.name}</strong> <span class="badge bg-success ms-2">${item.type}</span> <br> <small class="text-muted">เหตุผล: ${item.reason} | ความยาก: ${diffStars}</small>`;
                         planListEl.appendChild(li);
                     });
+                }
+                
+                const criticalContainer = document.getElementById('criticalAlertContainer');
+                if (data.is_critical) {
+                    document.getElementById('criticalTitle').textContent = `ตรวจสอบพบสายวิชาวิกฤต (ตัวต่อ ${data.chain_length-1} ตัว)`;
+                    document.getElementById('criticalDesc').textContent = `เส้นทางบังคับเรียนก่อนจบ: ${data.chain_courses.join(' -> ')}`;
+                    criticalContainer.style.display = 'block';
+                } else {
+                    criticalContainer.style.display = 'none';
                 }
                 planSection.style.display = 'block';
                 // เปิดปุ่มดาวน์โหลดพร้อมข้อมูล

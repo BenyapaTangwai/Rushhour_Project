@@ -103,10 +103,10 @@
         <!-- Sidebar -->
         <nav class="sidebar">
             <div class="sidebar-header">
-                <img src="https://ui-avatars.com/api/?name=Benyapa&background=00a651&color=fff" alt="UserAvatar">
-                <div class="user-info">
-                    <strong>เบญญาภา ตังวาย</strong>
-                    <small>นิสิตปัจจุบัน</small>
+                <i class="bi bi-compass fs-1 text-white"></i>
+                <div class="user-info ms-2">
+                    <strong class="text-white fs-5">StudyPath</strong><br>
+                    <small class="text-light text-opacity-75">ระบบแนะนำการเรียน</small>
                 </div>
             </div>
             <ul class="components">
@@ -123,7 +123,6 @@
                 <div class="d-flex align-items-center gap-4">
                     <i class="bi bi-bell-fill fs-5"></i>
                     <span>TH <i class="bi bi-chevron-down"></i></span>
-                    <span>6730202271 นางสาว เบญญาภา ตังวาย <i class="bi bi-power ms-2 fs-5"></i></span>
                 </div>
             </nav>
 
