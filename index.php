@@ -37,14 +37,13 @@ $wCount = $stats['w_count'];
         
         /* Sidebar */
         .sidebar { min-width: 260px; max-width: 260px; background: #3c4043; color: #fff; min-height: 100vh; display: flex; flex-direction: column; }
-        .sidebar-header { padding: 20px; background: #202124; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #5f6368; }
+        .sidebar-header { padding: 25px 20px; background: #202124; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #5f6368; }
         .sidebar-header img { width: 50px; border-radius: 50%; border: 2px solid #00a651; }
         .sidebar-header .user-info { display: flex; flex-direction: column; }
-        .sidebar-header .user-info strong { font-size: 1rem; }
-        .sidebar-header .user-info small { color: #9aa0a6; font-size: 0.8rem; }
+        .sidebar-header .user-info small { color: #9aa0a6; font-size: 0.85rem; margin-top: 2px; }
         
-        .sidebar ul.components { padding: 10px 0; list-style: none; margin: 0; }
-        .sidebar ul li a { padding: 12px 20px; font-size: 0.95rem; display: flex; align-items: center; gap: 12px; color: #e8eaed; text-decoration: none; transition: 0.2s; border-left: 4px solid transparent; }
+        .sidebar ul.components { padding: 15px 0; list-style: none; margin: 0; border-bottom: 1px solid #5f6368; }
+        .sidebar ul li a { padding: 12px 20px; font-size: 0.95rem; display: flex; align-items: center; gap: 12px; color: rgba(255,255,255,0.7); text-decoration: none; transition: 0.2s; border-left: 4px solid transparent; }
         .sidebar ul li a:hover { color: #fff; background: rgba(255,255,255,0.1); }
         .sidebar ul li.active > a { color: #fff; background: #00a651; border-left: 4px solid #81c784; }
         .sidebar ul li.divider { height: 1px; background: #5f6368; margin: 10px 20px; }
@@ -229,14 +228,16 @@ $wCount = $stats['w_count'];
             <div class="sidebar-header">
                 <i class="bi bi-compass fs-1 text-white"></i>
                 <div class="user-info ms-2">
-                    <strong class="text-white fs-5">StudyPath</strong><br>
+                    <strong class="text-white fs-5">StudyPath</strong>
                     <small class="text-light text-opacity-75">ระบบแนะนำการเรียน</small>
                 </div>
             </div>
             <ul class="components">
                 <li class="active"><a href="index.php"><i class="bi bi-grid-1x2"></i> แดชบอร์ด</a></li>
+                <li><a href="curriculum.php"><i class="bi bi-diagram-3"></i> Navigator (ผังวิชา)</a></li>
                 <li><a href="form.php"><i class="bi bi-journal-plus"></i> แจ้งปัญหาการเรียน</a></li>
-
+                <li class="divider"></li>
+                <li><a href="login.php" class="text-danger"><i class="bi bi-shield-lock"></i> จัดการหลักสูตร (Admin)</a></li>
             </ul>
         </nav>
 
@@ -296,33 +297,11 @@ $wCount = $stats['w_count'];
             </div>
         </div>
 
-        <?php if ($totalRecords > 0): ?>
-        <div class="mt-4">
-            <h5 class="fw-bold mb-3">รายการล่าสุด</h5>
-            <table class="table table-striped">
-                <thead>
-                    <tr><th>รหัสนิสิต</th><th>รหัสวิชา</th><th>เกรด</th></tr>
-                </thead>
-                <tbody>
-                    <?php
-                    $recent_sql = "SELECT student_id, failed_course, grade FROM student_records LIMIT 5";
-                    $res = $conn->query($recent_sql);
-                    while ($row = $res->fetch_assoc()) {
-                        echo "<tr><td>{$row['student_id']}</td><td>{$row['failed_course']}</td><td>{$row['grade']}</td></tr>";
-                    }
-                    ?>
-                </tbody>
-            </table>
-        </div>
-
-        <?php endif; ?>
-
-        <!-- ส่วนแสดงผลแผนการเรียนจาก AI -->
-        <div id="planResult" class="mt-5" style="display:none;">
+        <!-- ส่วนแสดงผลแผนการเรียนจาก AI (Moved up for better visibility) -->
+        <div id="planResult" class="mt-4" style="display:none;">
             <h5 class="fw-bold mb-3">แผนการเรียนที่ AI แนะนำ</h5>
             <div id="planMessage" class="mb-2"></div>
             <ul id="planList" class="list-group"></ul>
-            <button id="downloadPlan" class="btn btn-sm btn-outline-secondary mt-3" style="display:none;">ดาวน์โหลดแผน (JSON)</button>
         </div>
 
         <div class="mt-4" id="criticalAlertContainer" style="display:none;">
@@ -335,9 +314,36 @@ $wCount = $stats['w_count'];
                         <p class="text-muted mb-0 small" id="criticalDesc">หากไม่ผ่านในเทอมนี้ จะไม่สามารถลงเรียน Algorithm Analysis ในเทอมหน้าได้</p>
                     </div>
                 </div>
-                <button class="btn btn-outline-dark btn-sm rounded-pill px-3">ดูโครงสร้างวิชา</button>
+                <button class="btn btn-outline-dark btn-sm rounded-pill px-3" onclick="window.location.href='curriculum.php?highlight=' + document.getElementById('inputFailedCourse').value.trim()">ดูโครงสร้างวิชา</button>
             </div>
         </div>
+        <hr class="mt-5 mb-4 text-muted">
+
+        <?php if ($totalRecords > 0): ?>
+        <div class="mt-4">
+            <h5 class="fw-bold mb-3">รายการล่าสุด</h5>
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>รหัสนิสิต</th><th>รหัสวิชา</th><th>เกรด</th><th>จัดการ</th></tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $recent_sql = "SELECT student_id, failed_course, grade FROM student_records ORDER BY created_at DESC LIMIT 5";
+                    $res = $conn->query($recent_sql);
+                    while ($row = $res->fetch_assoc()) {
+                        echo "<tr>
+                                <td>{$row['student_id']}</td>
+                                <td>{$row['failed_course']}</td>
+                                <td>{$row['grade']}</td>
+                                <td><button class='btn btn-sm btn-outline-success rounded-pill px-3' onclick='autoTriggerPlan(\"{$row['failed_course']}\")'><i class='bi bi-magic'></i> สร้างแผน</button></td>
+                              </tr>";
+                    }
+                    ?>
+                </tbody>
+            </table>
+        </div>
+
+        <?php endif; ?>
 
     </div>
 
@@ -435,12 +441,20 @@ $wCount = $stats['w_count'];
 
         // ฟังก์ชันติดต่อ endpoint สร้างตารางเรียน
         async function generatePlan() {
-            const chatBox = document.getElementById('chatBox');
             // อ่านวิชาที่ผู้ใช้กรอก (ถ้ามี)
             const failedCourse = document.getElementById('inputFailedCourse').value.trim();
-            // แสดงสถานะกำลังคำนวณ
-            chatBox.innerHTML += `<div class="msg-bubble msg-ai text-muted" style="font-style: italic;">กำลังสร้างแผนการเรียนให้คุณ... ⏳</div>`;
-            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            // เตรียมหน้าจอส่วนแผน
+            const planSection = document.getElementById('planResult');
+            const planMsgEl = document.getElementById('planMessage');
+            const planListEl = document.getElementById('planList');
+            const criticalContainer = document.getElementById('criticalAlertContainer');
+            
+            if(criticalContainer) criticalContainer.style.display = 'none';
+            planSection.style.display = 'block';
+            planListEl.innerHTML = '';
+            planMsgEl.innerHTML = `<span class="text-muted" style="font-style: italic;">กำลังสร้างแผนการเรียนให้คุณ... ⏳</span>`;
+
             try {
                 const resp = await fetch('http://localhost:5000/api/plan', {
                     method: 'POST',
@@ -449,18 +463,9 @@ $wCount = $stats['w_count'];
                 });
                 if (!resp.ok) throw new Error(`status ${resp.status}`);
                 const data = await resp.json();
-                // ลบข้อความสถานะออก
-                const last = chatBox.querySelector('.msg-ai.text-muted');
-                if (last) last.remove();
-                chatBox.innerHTML += `<div class="msg-bubble msg-ai">${data.message}</div>`;
-                chatBox.scrollTop = chatBox.scrollHeight;
 
                 // แสดงผลในแผนบนหน้าเว็บ
-                const planSection = document.getElementById('planResult');
-                const planMsgEl = document.getElementById('planMessage');
-                const planListEl = document.getElementById('planList');
                 planMsgEl.textContent = data.message;
-                planListEl.innerHTML = '';
                 if (Array.isArray(data.plan)) {
                     data.plan.forEach(item => {
                         const li = document.createElement('li');
@@ -480,41 +485,35 @@ $wCount = $stats['w_count'];
                     criticalContainer.style.display = 'none';
                 }
                 planSection.style.display = 'block';
-                // เปิดปุ่มดาวน์โหลดพร้อมข้อมูล
-                const downloadBtn = document.getElementById('downloadPlan');
-                downloadBtn.style.display = 'inline-block';
-                downloadBtn.onclick = () => {
-                    const blob = new Blob([JSON.stringify(data.plan, null, 2)], {type: 'application/json'});
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'plan.json';
-                    a.click();
-                    URL.revokeObjectURL(url);
-                };
             } catch (err) {
-                // log error for debugging
                 console.error('plan fetch failed', err);
-                const last = chatBox.querySelector('.msg-ai.text-muted');
-                if (last) last.remove();
-                // ถ้าเรียกไม่สำเร็จ ให้ตอบกลับด้วย mock ของเราเอง
                 let mock = 'ระบบ AI ยังไม่พร้อมสร้างแผนครับ ลองรัน backend python ก่อน 😊';
                 if (failedCourse) {
                     mock = `ไม่สามารถสร้างแผนได้ แต่ถ้าคุณติด ${failedCourse} ลองเรียน GenEd เพื่อ Balance ดูนะ`; 
                 }
-                chatBox.innerHTML += `<div class="msg-bubble msg-ai">${mock}</div>`;
-                chatBox.scrollTop = chatBox.scrollHeight;
+                const planMsgEl = document.getElementById('planMessage');
+                planMsgEl.innerHTML = `<span class="text-danger">${mock}</span>`;
             }
         }
 
         // เลือกให้ AI สร้างแผนการเรียนเมื่อกดปุ่มด้านบน
         document.getElementById('btnGeneratePlan').addEventListener('click', function() {
-            // เปิดหน้าต่างแชทก่อน
-            const popup = document.getElementById('aiChatPopup');
-            if (popup.style.display !== 'flex') toggleChat();
-            // เรียก endpoint สร้างแผน
-            setTimeout(generatePlan, 300);
+            generatePlan();
         });
+
+        // ฟังก์ชัน Trigger สร้างแผนทันที (จากตาราง/ปุ่มอื่นๆ)
+        function autoTriggerPlan(courseId) {
+            document.getElementById('inputFailedCourse').value = courseId;
+            document.getElementById('planResult').scrollIntoView({ behavior: 'smooth' });
+            generatePlan();
+        }
+
+        // กรณี Redirect มาจากหน้าแจ้งปัญหาแล้วส่งพารามิเตอร์มาดึงแผนอัตโนมัติ
+        <?php if(isset($_GET['auto_plan']) && !empty($_GET['auto_plan'])): ?>
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => autoTriggerPlan("<?php echo htmlspecialchars($_GET['auto_plan']); ?>"), 800);
+        });
+        <?php endif; ?>
     </script>
 </body>
 </html>

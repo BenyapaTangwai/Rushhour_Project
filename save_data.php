@@ -57,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <i class="bi <?php echo $icon; ?> <?php echo $alert_type == 'alert-success' ? 'text-success' : 'text-danger'; ?>" style="font-size: 4rem;"></i>
             <h3 class="mt-3 fw-bold">สถานะการทำงาน</h3>
             <p class="text-muted mt-2 mb-4 fs-5"><?php echo $message; ?></p>
-            <a href="index.php" class="btn btn-custom me-2">ไปหน้า Dashboard</a>
+            <a href="index.php?auto_plan=<?php echo urlencode($failed_course); ?>" class="btn btn-custom me-2"><i class="bi bi-magic"></i> ให้ AI จัดตารางเรียนเลย!</a>
             <a href="form.php" class="btn btn-outline-dark rounded-pill px-4">กรอกข้อมูลเพิ่ม</a>
         </div>
     </div>

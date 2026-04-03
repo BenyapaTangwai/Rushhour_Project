@@ -19,14 +19,13 @@
         
         /* Sidebar */
         .sidebar { min-width: 260px; max-width: 260px; background: #3c4043; color: #fff; min-height: 100vh; display: flex; flex-direction: column; }
-        .sidebar-header { padding: 20px; background: #202124; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #5f6368; }
+        .sidebar-header { padding: 25px 20px; background: #202124; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #5f6368; }
         .sidebar-header img { width: 50px; border-radius: 50%; border: 2px solid #00a651; }
         .sidebar-header .user-info { display: flex; flex-direction: column; }
-        .sidebar-header .user-info strong { font-size: 1rem; }
-        .sidebar-header .user-info small { color: #9aa0a6; font-size: 0.8rem; }
+        .sidebar-header .user-info small { color: #9aa0a6; font-size: 0.85rem; margin-top: 2px; }
         
-        .sidebar ul.components { padding: 10px 0; list-style: none; margin: 0; }
-        .sidebar ul li a { padding: 12px 20px; font-size: 0.95rem; display: flex; align-items: center; gap: 12px; color: #e8eaed; text-decoration: none; transition: 0.2s; border-left: 4px solid transparent; }
+        .sidebar ul.components { padding: 15px 0; list-style: none; margin: 0; border-bottom: 1px solid #5f6368; }
+        .sidebar ul li a { padding: 12px 20px; font-size: 0.95rem; display: flex; align-items: center; gap: 12px; color: rgba(255,255,255,0.7); text-decoration: none; transition: 0.2s; border-left: 4px solid transparent; }
         .sidebar ul li a:hover { color: #fff; background: rgba(255,255,255,0.1); }
         .sidebar ul li.active > a { color: #fff; background: #00a651; border-left: 4px solid #81c784; }
         .sidebar ul li.divider { height: 1px; background: #5f6368; margin: 10px 20px; }
@@ -105,14 +104,16 @@
             <div class="sidebar-header">
                 <i class="bi bi-compass fs-1 text-white"></i>
                 <div class="user-info ms-2">
-                    <strong class="text-white fs-5">StudyPath</strong><br>
+                    <strong class="text-white fs-5">StudyPath</strong>
                     <small class="text-light text-opacity-75">ระบบแนะนำการเรียน</small>
                 </div>
             </div>
             <ul class="components">
                 <li><a href="index.php"><i class="bi bi-grid-1x2"></i> แดชบอร์ด</a></li>
+                <li><a href="curriculum.php"><i class="bi bi-diagram-3"></i> Navigator (ผังวิชา)</a></li>
                 <li class="active"><a href="form.php"><i class="bi bi-journal-plus"></i> แจ้งปัญหาการเรียน</a></li>
-
+                <li class="divider"></li>
+                <li><a href="login.php" class="text-danger"><i class="bi bi-shield-lock"></i> จัดการหลักสูตร (Admin)</a></li>
             </ul>
         </nav>
 

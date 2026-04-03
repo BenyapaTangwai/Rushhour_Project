@@ -165,5 +165,58 @@ def generate_plan():
         "chain_courses": chain_courses
     })
 
+@app.route('/api/graph', methods=['GET'])
+def get_graph_data():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT * FROM courses")
+        courses_data = cursor.fetchall()
+        
+        cursor.execute("SELECT * FROM prerequisites")
+        prereqs_data = cursor.fetchall()
+        conn.close()
+        
+        # Get all course IDs that appear in edges
+        edge_courses = set()
+        for row in prereqs_data:
+            edge_courses.add(row["course_id"])
+            edge_courses.add(row["prereq_id"])
+        
+        # Or if we want to show only mock data, since all mock edges use real IDs.
+        # It's safest to only show courses that are in edge_courses OR are difficulty >= 4
+        # to prevent 40+ isolated nodes from ruining the layout.
+        
+        nodes = []
+        for row in courses_data:
+            if row["course_id"] not in edge_courses and row.get('difficulty', 3) < 4:
+                continue # Skip boring isolated courses
+                
+            # Safely get difficulty (defaults to 3 if column is missing or null in old DB)
+            diff = row.get('difficulty')
+            if diff is None: 
+                diff = 3
+                
+            # Color logic based on difficulty
+            color = "#00a651" if diff < 5 else "#d32f2f"
+            
+            # Rich HTML tooltip
+            title_html = f"<div><b style='color:#333; font-size:1.1em;'>รหัสวิชา: {row['course_id']}</b><br><span style='color:#555;'>ชื่อวิชา: {row['course_name']}</span><hr style='margin:8px 0; border:0; border-top:1px solid #ddd;'><small style='color:#777;'>ระดับความโหด (Difficulty): </small> <b style='color:{color};'>{diff}/5</b></div>"
+            
+            nodes.append({
+                "id": row["course_id"], 
+                "label": f"{row['course_id']}\n{row['course_name']}", 
+                "title": title_html,
+                "color": {"background": color, "border": color},
+                "font": {"color": "white"}
+            })
+            
+        edges = [{"from": row["prereq_id"], "to": row["course_id"], "arrows": "to"} for row in prereqs_data]
+        
+        return jsonify({"nodes": nodes, "edges": edges})
+    except Exception as e:
+        print("Graph Fetch Error:", e)
+        return jsonify({"nodes": [], "edges": []}), 500
+
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
