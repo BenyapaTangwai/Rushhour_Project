@@ -112,11 +112,7 @@
             <ul class="components">
                 <li><a href="index.php"><i class="bi bi-grid-1x2"></i> แดชบอร์ด</a></li>
                 <li class="active"><a href="form.php"><i class="bi bi-journal-plus"></i> แจ้งปัญหาการเรียน</a></li>
-                <li class="divider"></li>
-                <li><a href="#"><i class="bi bi-person-lines-fill"></i> ประวัตินิสิต</a></li>
-                <li><a href="#"><i class="bi bi-card-checklist"></i> ตรวจสอบผลการเรียน</a></li>
-                <li><a href="#"><i class="bi bi-calendar3"></i> ตารางเรียน/ตารางสอบ</a></li>
-                <li><a href="#"><i class="bi bi-search"></i> ค้นหารายวิชา</a></li>
+
             </ul>
         </nav>
 
