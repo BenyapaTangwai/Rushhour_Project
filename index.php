@@ -27,18 +27,33 @@ $wCount = $stats['w_count'];
     
     <style>
         body { 
-            background-color: #F8FAF9; 
+            background-color: #f4f6f9; 
             font-family: 'Prompt', sans-serif; 
             color: #333;
+            overflow-x: hidden;
         }
         
-        .navbar-custom {
-            background-color: #ffffff;
-            border-bottom: 1px solid #eaeaea;
-            padding: 15px 40px;
-        }
+        .wrapper { display: flex; width: 100%; align-items: stretch; }
         
-        .nav-brand-text { color: #006A31; font-weight: 600; font-size: 1.5rem; }
+        /* Sidebar */
+        .sidebar { min-width: 260px; max-width: 260px; background: #3c4043; color: #fff; min-height: 100vh; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; background: #202124; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #5f6368; }
+        .sidebar-header img { width: 50px; border-radius: 50%; border: 2px solid #00a651; }
+        .sidebar-header .user-info { display: flex; flex-direction: column; }
+        .sidebar-header .user-info strong { font-size: 1rem; }
+        .sidebar-header .user-info small { color: #9aa0a6; font-size: 0.8rem; }
+        
+        .sidebar ul.components { padding: 10px 0; list-style: none; margin: 0; }
+        .sidebar ul li a { padding: 12px 20px; font-size: 0.95rem; display: flex; align-items: center; gap: 12px; color: #e8eaed; text-decoration: none; transition: 0.2s; border-left: 4px solid transparent; }
+        .sidebar ul li a:hover { color: #fff; background: rgba(255,255,255,0.1); }
+        .sidebar ul li.active > a { color: #fff; background: #00a651; border-left: 4px solid #81c784; }
+        .sidebar ul li.divider { height: 1px; background: #5f6368; margin: 10px 20px; }
+        
+        /* Main Content */
+        .main-content { width: 100%; display: flex; flex-direction: column; min-height: 100vh; }
+        
+        .navbar-custom { background-color: #00a651; padding: 15px 40px; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .nav-brand-text { color: white; font-weight: 500; font-size: 1.1rem; }
 
         .stat-card {
             background: white;
@@ -208,18 +223,39 @@ $wCount = $stats['w_count'];
 </head>
 <body>
 
-    <nav class="navbar navbar-custom d-flex justify-content-between align-items-center">
-        <div class="nav-brand-text">
-            <i class="bi bi-compass"></i> StudyPath
-        </div>
-        <div class="d-flex align-items-center gap-3">
-            <span class="text-muted">ผู้ใช้งาน:</span>
-            <strong class="text-dark">เบญญาภา ตังวาย</strong>
-            <img src="https://ui-avatars.com/api/?name=Benyapa&background=006A31&color=fff" class="rounded-circle" width="40">
-        </div>
-    </nav>
+    <div class="wrapper">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <img src="https://ui-avatars.com/api/?name=Benyapa&background=00a651&color=fff" alt="UserAvatar">
+                <div class="user-info">
+                    <strong>เบญญาภา ตังวาย</strong>
+                    <small>นิสิตปัจจุบัน</small>
+                </div>
+            </div>
+            <ul class="components">
+                <li class="active"><a href="index.php"><i class="bi bi-grid-1x2"></i> แดชบอร์ด</a></li>
+                <li><a href="form.php"><i class="bi bi-journal-plus"></i> แจ้งปัญหาการเรียน</a></li>
+                <li class="divider"></li>
+                <li><a href="#"><i class="bi bi-person-lines-fill"></i> ประวัตินิสิต</a></li>
+                <li><a href="#"><i class="bi bi-card-checklist"></i> ตรวจสอบผลการเรียน</a></li>
+                <li><a href="#"><i class="bi bi-calendar3"></i> ตารางเรียน/ตารางสอบ</a></li>
+                <li><a href="#"><i class="bi bi-search"></i> ค้นหารายวิชา</a></li>
+            </ul>
+        </nav>
 
-    <div class="container-fluid px-5 mt-5">
+        <!-- Main Content -->
+        <div class="main-content">
+            <nav class="navbar navbar-custom">
+                <div class="nav-brand-text">ระบบลงทะเบียนนิสิต มหาวิทยาลัยเกษตรศาสตร์</div>
+                <div class="d-flex align-items-center gap-4">
+                    <i class="bi bi-bell-fill fs-5"></i>
+                    <span>TH <i class="bi bi-chevron-down"></i></span>
+                    <span>6730202271 นางสาว เบญญาภา ตังวาย <i class="bi bi-power ms-2 fs-5"></i></span>
+                </div>
+            </nav>
+
+            <div class="container-fluid px-5 py-4">
         
         <div class="row g-4">
             <div class="col-md-6">
@@ -331,6 +367,9 @@ $wCount = $stats['w_count'];
             <button onclick="sendMessage()"><i class="bi bi-send-fill"></i></button>
         </div>
     </div>
+
+        </div> <!-- End main-content -->
+    </div> <!-- End wrapper -->
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     
