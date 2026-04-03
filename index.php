@@ -20,7 +20,7 @@ $wCount = $stats['w_count'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rush Hour - Web Dashboard</title>
+    <title>StudyPath - ระบบแนะนำแผนการเรียน</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -210,7 +210,7 @@ $wCount = $stats['w_count'];
 
     <nav class="navbar navbar-custom d-flex justify-content-between align-items-center">
         <div class="nav-brand-text">
-            <i class="bi bi-compass"></i> Rush Hour
+            <i class="bi bi-compass"></i> StudyPath
         </div>
         <div class="d-flex align-items-center gap-3">
             <span class="text-muted">ผู้ใช้งาน:</span>
@@ -316,7 +316,7 @@ $wCount = $stats['w_count'];
 
     <div class="chat-popup" id="aiChatPopup">
         <div class="chat-header">
-            <span><i class="bi bi-robot me-2"></i> Rush Hour AI Coach</span>
+            <span><i class="bi bi-robot me-2"></i> StudyPath AI Coach</span>
             <i class="bi bi-x-lg" style="cursor: pointer;" onclick="toggleChat()"></i>
         </div>
         

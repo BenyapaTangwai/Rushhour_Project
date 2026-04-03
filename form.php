@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>กรอกข้อมูล | Rush Hour</title>
+    <title>กรอกข้อมูล | StudyPath</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -87,7 +87,7 @@
 
     <nav class="navbar navbar-custom d-flex justify-content-between align-items-center">
         <a href="index.php" class="nav-brand-text">
-            <i class="bi bi-compass"></i> Rush Hour
+            <i class="bi bi-compass"></i> StudyPath
         </a>
         <div class="d-flex align-items-center gap-3">
             <span class="text-muted d-none d-sm-inline">ผู้ใช้งาน:</span>
