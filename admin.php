@@ -243,11 +243,12 @@ $prereqs_result = $conn->query("
                                     </div>
                                 </form>
 
-                                <form method="POST" onsubmit="return confirm('แน่ใจหรือไม่ว่าต้องการลบวิชาที่เลือกทั้งหมด?')">
+                                <form id="bulkDeleteCoursesForm" method="POST" onsubmit="return confirm('แน่ใจหรือไม่ว่าต้องการลบวิชาที่เลือกทั้งหมด?')">
                                     <input type="hidden" name="action" value="bulk_delete_courses">
-                                    <div class="d-flex justify-content-end mb-2">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> ลบที่เลือก</button>
-                                    </div>
+                                </form>
+                                <div class="d-flex justify-content-end mb-2">
+                                    <button type="submit" form="bulkDeleteCoursesForm" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> ลบที่เลือก</button>
+                                </div>
                                     <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
                                         <table class="table table-hover table-sm align-middle">
                                             <thead class="table-light sticky-top">
@@ -263,7 +264,7 @@ $prereqs_result = $conn->query("
                                             <tbody>
                                                 <?php foreach($courses as $c): ?>
                                                 <tr>
-                                                    <td><input class="form-check-input course-checkbox" type="checkbox" name="course_ids[]" value="<?= htmlspecialchars($c['course_id']) ?>"></td>
+                                                    <td><input class="form-check-input course-checkbox" type="checkbox" name="course_ids[]" value="<?= htmlspecialchars($c['course_id']) ?>" form="bulkDeleteCoursesForm"></td>
                                                     <td><span class="badge bg-secondary"><?= htmlspecialchars($c['course_id']) ?></span></td>
                                                 <td class="text-truncate" style="max-width: 150px;" title="<?= htmlspecialchars($c['course_name']) ?>">
                                                     <small><?= htmlspecialchars($c['course_name']) ?></small>
@@ -289,7 +290,6 @@ $prereqs_result = $conn->query("
                                         </tbody>
                                     </table>
                                 </div>
-                                </form>
                             </div>
                         </div>
                     </div>
@@ -332,11 +332,12 @@ $prereqs_result = $conn->query("
                                     </div>
                                 </form>
 
-                                <form method="POST" onsubmit="return confirm('แน่ใจหรือไม่ว่าต้องการลบเงื่อนไขตัวต่อที่เลือกทั้งหมด?')">
+                                <form id="bulkDeletePrereqsForm" method="POST" onsubmit="return confirm('แน่ใจหรือไม่ว่าต้องการลบเงื่อนไขตัวต่อที่เลือกทั้งหมด?')">
                                     <input type="hidden" name="action" value="bulk_delete_prereqs">
-                                    <div class="d-flex justify-content-end mb-2">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> ลบที่เลือก</button>
-                                    </div>
+                                </form>
+                                <div class="d-flex justify-content-end mb-2">
+                                    <button type="submit" form="bulkDeletePrereqsForm" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> ลบที่เลือก</button>
+                                </div>
                                     <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
                                         <table class="table table-hover table-sm align-middle">
                                             <thead class="table-light sticky-top">
@@ -351,7 +352,7 @@ $prereqs_result = $conn->query("
                                             <tbody>
                                                 <?php while($p = $prereqs_result->fetch_assoc()): ?>
                                                 <tr>
-                                                    <td><input class="form-check-input prereq-checkbox" type="checkbox" name="prereq_ids[]" value="<?= htmlspecialchars($p['course_id'].'|'.$p['prereq_id']) ?>"></td>
+                                                    <td><input class="form-check-input prereq-checkbox" type="checkbox" name="prereq_ids[]" value="<?= htmlspecialchars($p['course_id'].'|'.$p['prereq_id']) ?>" form="bulkDeletePrereqsForm"></td>
                                                     <td>
                                                     <span class="badge bg-secondary"><?= htmlspecialchars($p['prereq_id']) ?></span>
                                                     <small class="d-block text-muted text-truncate" style="max-width: 120px;" title="<?= htmlspecialchars($p['prereq_name']) ?>"><?= htmlspecialchars($p['prereq_name']) ?></small>
@@ -377,8 +378,6 @@ $prereqs_result = $conn->query("
                                         </tbody>
                                     </table>
                                 </div>
-                                </form>
-
                             </div>
                         </div>
                     </div>
