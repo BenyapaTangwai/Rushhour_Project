@@ -287,9 +287,7 @@ $wCount = $stats['w_count'];
             </div>
         </div>
 
-        <div class="mt-3">
-            <a href="form.php" class="btn btn-outline-dark">แจ้งปัญหา/กรอกข้อมูลใหม่</a>
-        </div>
+
         <div class="mt-3">
             <div class="alert alert-warning py-2">
                 <strong>หมายเหตุ:</strong> ฟีเจอร์ "AI สร้างแผน" จำเป็นต้องรัน Python backend ที่ <code>app.py</code> (พอร์ต 5000) ก่อน
