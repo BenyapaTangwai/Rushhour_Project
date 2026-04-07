@@ -253,7 +253,12 @@ def get_graph_data():
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM courses")
+        cursor.execute("""
+            SELECT c.*, 
+                   (SELECT p.year FROM curriculum_plan p WHERE p.course_id = c.course_id ORDER BY p.year ASC, p.semester ASC LIMIT 1) as plan_year,
+                   (SELECT p.semester FROM curriculum_plan p WHERE p.course_id = c.course_id ORDER BY p.year ASC, p.semester ASC LIMIT 1) as plan_sem
+            FROM courses c
+        """)
         courses_data = cursor.fetchall()
         
         cursor.execute("SELECT * FROM prerequisites")
@@ -274,14 +279,28 @@ def get_graph_data():
             if diff is None: 
                 diff = 3
                 
+            year = row.get('plan_year')
+            sem = row.get('plan_sem')
+            if year and sem:
+                level = int((int(year) - 1) * 2 + int(sem))
+            else:
+                level = 10 # Unspecified placement defaults far right
+                
             color = "#00a651" if diff < 5 else "#d32f2f"
             
-            title_html = f"<div><b style='color:#333; font-size:1.1em;'>รหัสวิชา: {row['course_id']}</b><br><span style='color:#555;'>ชื่อวิชา: {row['course_name']}</span><hr style='margin:8px 0; border:0; border-top:1px solid #ddd;'><small style='color:#777;'>ระดับความโหด (Difficulty): </small> <b style='color:{color};'>{diff}/5</b></div>"
+            term_info = f"ปี {year} เทอม {sem}" if year and sem else "ไม่ประเมินชั้นปี"
+            title_html = f"<div><b style='color:#333; font-size:1.1em;'>รหัสวิชา: {row['course_id']}</b><span class='badge bg-secondary ms-2'>{term_info}</span><br><span style='color:#555;'>ชื่อวิชา: {row['course_name']}</span><hr style='margin:8px 0; border:0; border-top:1px solid #ddd;'><small style='color:#777;'>ระดับความโหด (Difficulty): </small> <b style='color:{color};'>{diff}/5</b></div>"
             
+            # extract clean name length
+            short_name = row['course_name'].split(' ')[0]
+            if len(short_name) > 20:
+                short_name = short_name[:20] + "..."
+                
             nodes.append({
                 "id": row["course_id"], 
-                "label": f"{row['course_id']}\\n{row['course_name']}", 
+                "label": f"{row['course_id']}\\n{short_name}", 
                 "title": title_html,
+                "level": level,
                 "color": {"background": color, "border": color},
                 "font": {"color": "white"}
             })

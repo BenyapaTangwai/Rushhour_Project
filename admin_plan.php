@@ -68,7 +68,7 @@ while($row = $courses_result->fetch_assoc()) {
 $plan_result = $conn->query("
     SELECT cp.id, cp.year, cp.semester, cp.course_id, c.course_name, c.credits, c.difficulty 
     FROM curriculum_plan cp
-    JOIN courses c ON cp.course_id = c.course_id
+    LEFT JOIN courses c ON cp.course_id = c.course_id
     ORDER BY cp.year ASC, cp.semester ASC, cp.course_id ASC
 ");
 $plans = [];

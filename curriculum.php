@@ -1,41 +1,47 @@
 <?php
 require_once 'db.php';
+
+// Fetch curriculum data ordered by year and semester
+$sql = "SELECT p.year, p.semester, p.course_id, c.course_name, c.credits, c.difficulty 
+        FROM curriculum_plan p 
+        LEFT JOIN courses c ON p.course_id = c.course_id 
+        ORDER BY p.year ASC, p.semester ASC, c.course_id ASC";
+$result = mysqli_query($conn, $sql);
+
+$plan_data = [];
+$available_terms = [];
+
+if ($result) {
+    while ($row = mysqli_fetch_assoc($result)) {
+        $y = $row['year'];
+        $s = $row['semester'];
+        $key = "Y{$y}S{$s}";
+        
+        if (!isset($plan_data[$key])) {
+            $plan_data[$key] = [];
+            $available_terms[] = ['year' => $y, 'sem' => $s, 'key' => $key];
+        }
+        $plan_data[$key][] = $row;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ผังโครงสร้างวิชา (Navigator) - StudyPath</title>
+    <title>แผนการเรียนปกติ - StudyPath</title>
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <!-- Vis Network -->
-    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
     
     <style>
         body {
             font-family: 'Prompt', sans-serif;
             background-color: #f8f9fa;
-        }
-
-        /* ----- Vis.js Built-in Component Override ----- */
-        div.vis-tooltip {
-            position: absolute;
-            background-color: rgba(255, 255, 255, 0.95);
-            border: 1px solid rgba(0, 0, 0, 0.08);
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-            padding: 12px 16px;
-            font-family: 'Prompt', sans-serif;
-            font-size: 14px;
-            color: #333;
-            transition: opacity 0.2s, transform 0.2s;
-            pointer-events: none;
-            z-index: 1000;
         }
 
         /* ----- Sidebar Styles ----- */
@@ -56,7 +62,7 @@ require_once 'db.php';
             flex: 1;
             display: flex;
             flex-direction: column;
-            overflow: hidden;
+            overflow-y: auto;
             background-color: #f0f2f5;
         }
         
@@ -74,45 +80,31 @@ require_once 'db.php';
             letter-spacing: 0.5px;
         }
         
-        .container-fluid {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden; /* Prevent scrolling on container */
+        /* Curriculum Table Style */
+        .term-btn {
+            background-color: #e9ecef;
+            color: #495057;
+            border: 1px solid #ced4da;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .term-btn:hover { background-color: #dee2e6; }
+        .term-btn.active {
+            background-color: #00a651;
+            color: #fff;
+            border-color: #008f45;
         }
 
-        #mynetwork {
-            width: 100%;
-            flex: 1; 
-            min-height: 600px;
-            border: 1px solid lightgray;
-            background-color: #ffffff;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        .curriculum-table th, .curriculum-table td {
+            vertical-align: middle;
+            border-color: #444 !important; /* Bold borders like standard reports */
         }
         
-        .legend-box {
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            margin-bottom: 15px;
-            display: flex;
-            gap: 20px;
-            align-items: center;
-        }
-        .legend-item { display: flex; align-items: center; gap: 8px; }
-        .legend-color { width: 15px; height: 15px; border-radius: 50%; }
-        
-        /* Overlay Loading */
-        #loadingOverlay {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(255,255,255,0.8);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 10;
+        .curriculum-table thead th {
+            background-color: #ffdce0; /* Pinkish header from screenshot */
+            color: #000;
+            font-weight: 600;
+            border-bottom: 2px solid #555;
         }
     </style>
 </head>
@@ -130,7 +122,7 @@ require_once 'db.php';
             </div>
             <ul class="components">
                 <li><a href="index.php"><i class="bi bi-grid-1x2"></i> แดชบอร์ด</a></li>
-                <li class="active"><a href="curriculum.php"><i class="bi bi-diagram-3"></i> Navigator (ผังวิชา)</a></li>
+                <li class="active"><a href="curriculum.php"><i class="bi bi-journal-text"></i> แผนการเรียนปกติ</a></li>
                 <li><a href="form.php"><i class="bi bi-journal-plus"></i> แจ้งปัญหาการเรียน</a></li>
                 <li class="divider"></li>
                 <li><a href="login.php" class="text-danger"><i class="bi bi-shield-lock"></i> จัดการหลักสูตร (Admin)</a></li>
@@ -147,151 +139,112 @@ require_once 'db.php';
                 </div>
             </nav>
 
-            <div class="container-fluid px-5 py-4 position-relative">
-                <div class="d-flex justify-content-between align-items-end mb-3">
-                    <div>
-                        <h3 class="fw-bold"><i class="bi bi-diagram-3-fill"></i> โครงสร้างหลักสูตร (Navigator)</h3>
-                        <p class="text-muted mb-0">แผงผังแสดงรายวิชาบังคับก่อน (Prerequisites) ลากและซูมดูเครือข่ายวิชาได้</p>
-                    </div>
+            <div class="container-fluid px-5 py-4">
+                <div class="mb-4">
+                    <h3 class="fw-bold"><i class="bi bi-journal-bookmark-fill"></i> แผนการเรียนตามหลักสูตรปกติ</h3>
+                    <p class="text-muted">ตรวจสอบรายวิชาที่ต้องลงทะเบียนในแต่ละภาคการศึกษา เพื่อเทียบกับแผนที่จัดโดย AI</p>
                 </div>
                 
-                <div class="legend-box">
-                    <div class="fw-bold me-2">สัญลักษณ์:</div>
-                    <div class="legend-item"><div class="legend-color" style="background: #00a651;"></div> วิชาทั่วไป/ความยากปกติ</div>
-                    <div class="legend-item"><div class="legend-color" style="background: #d32f2f;"></div> วิชาโหด (Difficulty >= 5)</div>
-                    <div class="legend-item"><div class="legend-color" style="background: #ffc107;" id="highlight-legend"></div> วิชาที่ระบุ/สายวิกฤตที่ได้รับผลกระทบ</div>
-                </div>
+                <div class="card shadow-sm border-0 mb-4 rounded-3">
+                    <div class="card-body p-4 bg-white rounded-3">
+                        
+                        <!-- Term Selector -->
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            <?php foreach($available_terms as $index => $term): ?>
+                                <button class="btn term-btn rounded-pill px-4 <?php echo $index === 0 ? 'active' : ''; ?>" 
+                                        onclick="showTerm('<?php echo $term['key']; ?>', this)">
+                                    ปีที่ <?php echo $term['year']; ?> ภาคต้นที่ <?php echo $term['sem']; ?>
+                                </button>
+                            <?php endforeach; ?>
+                            <?php if (empty($available_terms)): ?>
+                                <div class="text-muted">ยังไม่มีข้อมูลหลักสูตรในระบบ</div>
+                            <?php endif; ?>
+                        </div>
 
-                <div id="loadingOverlay">
-                    <div class="spinner-border text-success" role="status">
-                        <span class="visually-hidden">Loading...</span>
+                        <!-- Table Viewer for each term -->
+                        <?php foreach($plan_data as $key => $courses): ?>
+                        <div id="term-<?php echo $key; ?>" class="term-view" style="display: <?php echo array_key_first($plan_data) === $key ? 'block' : 'none'; ?>;">
+                            <div class="table-responsive">
+                                <h5 class="text-center mb-3 fw-bold text-dark">รายวิชาลงทะเบียนภาค<?php echo $courses[0]['semester'] == 1 ? 'ต้น' : 'ปลาย'; ?> ปีที่ <?php echo $courses[0]['year']; ?> (แผนปกติ)</h5>
+                                <table class="table table-bordered curriculum-table table-hover">
+                                    <thead>
+                                        <tr class="text-center">
+                                            <th style="width: 8%;">ลำดับ</th>
+                                            <th style="width: 15%;">รหัสวิชา</th>
+                                            <th style="width: 55%;">ชื่อรายวิชา</th>
+                                            <th style="width: 12%;">จำนวน<br>หน่วยกิต</th>
+                                            <th style="width: 10%;">หมายเหตุ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white">
+                                        <?php 
+                                        $total_creds = 0;
+                                        foreach($courses as $i => $c): 
+                                            $total_creds += (int)($c['credits'] ?? 3);
+                                            
+                                            // Handle bilingual course name split similar to dashboard
+                                            $nameStr = trim($c['course_name'] ?? '');
+                                            $tPart = ''; $ePart = $nameStr;
+                                            
+                                            // Handle missing orphan courses
+                                            if ($nameStr === '') {
+                                                $ePart = "<span class='text-danger fst-italic'>ไม่พบข้อมูลวิชานี้ (อาจถูกลบไปแล้ว)</span>";
+                                            } else if (preg_match('/[ก-๙เแโใไ]/', $nameStr) && preg_match('/[a-zA-Z]/', $nameStr)) {
+                                                if (preg_match('/^([a-zA-Z\s0-9()\-.,&:]+?)\s+([\x{0E00}-\x{0E7F}].*)$/u', $nameStr, $m)) {
+                                                    $ePart = trim($m[1]);
+                                                    $tPart = trim($m[2]);
+                                                } elseif (preg_match('/^([\x{0E00}-\x{0E7F}\s0-9()\-.,&:]+?)\s+([a-zA-Z].*)$/u', $nameStr, $m)) {
+                                                    $tPart = trim($m[1]);
+                                                    $ePart = trim($m[2]);
+                                                }
+                                            }
+                                        ?>
+                                        <tr>
+                                            <td class="text-center text-muted"><?php echo $i + 1; ?></td>
+                                            <td class="text-center fw-medium"><?php echo htmlspecialchars($c['course_id']); ?></td>
+                                            <td>
+                                                <div class="fw-medium text-dark"><?php echo $nameStr === '' ? $ePart : htmlspecialchars($ePart); ?></div>
+                                                <?php if($tPart): ?>
+                                                    <div class="text-muted" style="font-size: 0.85rem;"><?php echo htmlspecialchars($tPart); ?></div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-center fw-bold">
+                                                <?php echo htmlspecialchars($c['credits'] ?? '-'); ?>
+                                            </td>
+                                            <td></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="fw-bold">
+                                            <td colspan="3" class="text-end py-3 bg-light">รวมหน่วยกิต</td>
+                                            <td class="text-center py-3 bg-light"><?php echo $total_creds; ?></td>
+                                            <td class="bg-light"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+
                     </div>
-                    <span class="ms-3 fw-bold text-success">กำลังโหลดผังข้อมูลจาก AI...</span>
                 </div>
-
-                <div id="mynetwork"></div>
 
             </div>
         </div>
     </div>
 
-    <!-- Script สำหรับวาดกราฟ -->
+    <!-- Scripts -->
     <script>
-        document.addEventListener('DOMContentLoaded', async () => {
-            const container = document.getElementById('mynetwork');
-            const urlParams = new URLSearchParams(window.location.search);
-            const targetCourse = urlParams.get('highlight'); // เช่น 01418113
+        function showTerm(key, btnRef) {
+            // ซ่อนตารางทั้งหมด
+            document.querySelectorAll('.term-view').forEach(el => el.style.display = 'none');
+            // เอาคลาส active ออกจากปุ่มทั้งหมด
+            document.querySelectorAll('.term-btn').forEach(btn => btn.classList.remove('active'));
             
-            try {
-                const response = await fetch('http://localhost:5000/api/graph');
-                if(!response.ok) throw new Error("Backend not running");
-                
-                const data = await response.json();
-                
-                // แปลง Title (Raw String) จาก Backend ให้เป็น HTML Element 
-                // เพื่อให้ Vis.js ยอมอ่านเป็นกล่องข้อความสวยๆ ไม่ใช่โค้ดดิบ
-                data.nodes.forEach(node => {
-                    if (node.title) {
-                        const el = document.createElement('div');
-                        el.innerHTML = node.title;
-                        node.title = el;
-                    }
-                });
-                
-                const nodes = new vis.DataSet(data.nodes);
-                const edges = new vis.DataSet(data.edges);
-
-                // ถ้ามีการส่งพารามิเตอร์มาให้ไฮไลต์วิชานั้นและสายของมัน
-                if (targetCourse) {
-                    highlightCriticalPath(targetCourse, nodes, edges);
-                }
-
-                const networkData = { nodes: nodes, edges: edges };
-                const options = {
-                    layout: {
-                        hierarchical: {
-                            direction: 'LR', // Left to Right
-                            sortMethod: 'directed',
-                            levelSeparation: 350, // ถ่างระยะให้กว้างขึ้น กันกล่องชนกัน
-                            nodeSpacing: 120
-                        }
-                    },
-                    nodes: {
-                        shape: 'box',
-                        padding: 12,
-                        font: { size: 14, face: 'Prompt' },
-                        borderWidth: 2,
-                        shadow: true,
-                        margin: 10,
-                        widthConstraint: { maximum: 250 } // บังคับให้ตัดคำขึ้นบรรทัดใหม่แทนที่จะยืดออกด้านข้าง
-                    },
-                    edges: {
-                        color: '#999999',
-                        smooth: { type: 'cubicBezier', forceDirection: 'horizontal', roundness: 0.4 },
-                        width: 2
-                    },
-                    physics: false, // ปิดแรงดึงดูดเพื่อให้เป็นทรงขั้นบันไดแบบตายตัว
-                    interaction: {
-                        dragNodes: false,
-                        hover: true,
-                        navigationButtons: true,
-                        keyboard: true
-                    }
-                };
-
-                const network = new vis.Network(container, networkData, options);
-
-                // ปิดหน้าต่างโหลดและซูมกราฟ (ใช้ setTimeout เพราะปิด physics ไปแล้ว stabilized อาจจะไม่ยิง)
-                setTimeout(() => {
-                    document.getElementById('loadingOverlay').style.display = 'none';
-                    if (targetCourse) {
-                        network.focus(targetCourse, { scale: 1.2, animation: true });
-                    } else {
-                        network.fit();
-                    }
-                }, 100);
-
-            } catch (err) {
-                console.error(err);
-                document.getElementById('loadingOverlay').innerHTML = `<div class="alert alert-danger w-100 m-3">ไม่สามารถเชื่อมต่อ Python Backend (port 5000) ได้ กรุณารัน <code>python app.py</code></div>`;
-            }
-
-        });
-
-        // ฟังก์ชันลุยตามสาย (BFS) เพื่อไฮไลต์วิชาที่ได้รับผลกระทบจาก Target
-        function highlightCriticalPath(targetCourse, nodes, edges) {
-            let affectedNodes = new Set();
-            affectedNodes.add(targetCourse);
-            
-            let queue = [targetCourse];
-            while (queue.length > 0) {
-                let current = queue.shift();
-                
-                // หาขอบ (Edge) ที่ current ชี้ไปหา (คือปัจจุบันเป็นตัวต่อให้ใคร)
-                let connectedEdges = edges.get({ filter: item => item.from === current });
-                for(let edge of connectedEdges) {
-                    edge.color = { color: '#ffc107', highlight: '#ffc107' };
-                    edge.width = 4;
-                    edges.update(edge);
-                    
-                    if (!affectedNodes.has(edge.to)) {
-                        affectedNodes.add(edge.to);
-                        queue.push(edge.to);
-                    }
-                }
-            }
-
-            // เปลี่ยนสี Node ที่อยู่ในข่าย
-            affectedNodes.forEach(nodeId => {
-                let node = nodes.get(nodeId);
-                if (node) {
-                    node.color = { background: '#ffc107', border: '#e0a800' };
-                    node.font = { color: '#000' };
-                    nodes.update(node);
-                }
-            });
-            
-            document.getElementById('highlight-legend').innerHTML = `<small class="text-dark fw-bold px-1">${targetCourse}!</small>`;
+            // แสดงตารางที่เลือกและเพิ่มคลาส active ให้ปุ่ม
+            document.getElementById('term-' + key).style.display = 'block';
+            btnRef.classList.add('active');
         }
     </script>
 </body>

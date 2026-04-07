@@ -35,10 +35,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     elseif ($action === 'delete_course') {
         $course_id = $_POST['course_id'];
         
-        // ลบเงื่อนไขตัวต่อที่เกี่ยวข้องก่อน (Foreign Key constraint prevention)
+        // ลบเงื่อนไขตัวต่อและแผนการเรียนที่เกี่ยวข้องก่อน (Foreign Key constraint prevention)
         $stmt_del_pre = $conn->prepare("DELETE FROM prerequisites WHERE course_id = ? OR prereq_id = ?");
         $stmt_del_pre->bind_param("ss", $course_id, $course_id);
         $stmt_del_pre->execute();
+        
+        $stmt_del_plan = $conn->prepare("DELETE FROM curriculum_plan WHERE course_id = ?");
+        $stmt_del_plan->bind_param("s", $course_id);
+        $stmt_del_plan->execute();
         
         // ลบวิชา
         $stmt = $conn->prepare("DELETE FROM courses WHERE course_id = ?");
@@ -88,10 +92,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $ids = $_POST['course_ids'];
             $success_count = 0;
             $stmt_pre = $conn->prepare("DELETE FROM prerequisites WHERE course_id = ? OR prereq_id = ?");
+            $stmt_plan = $conn->prepare("DELETE FROM curriculum_plan WHERE course_id = ?");
             $stmt_cor = $conn->prepare("DELETE FROM courses WHERE course_id = ?");
             foreach($ids as $id) {
                 $stmt_pre->bind_param("ss", $id, $id);
                 $stmt_pre->execute();
+                $stmt_plan->bind_param("s", $id);
+                $stmt_plan->execute();
                 $stmt_cor->bind_param("s", $id);
                 if ($stmt_cor->execute()) $success_count++;
             }

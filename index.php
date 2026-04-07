@@ -578,10 +578,29 @@ $wCount = $stats['w_count'];
                         let hasEng = /[a-zA-Z]/.test(nameStr);
 
                         if (hasThai && hasEng) {
-                            let match = nameStr.match(/[\u0E00-\u0E7F][\u0E00-\u0E7F0-9\s()—-]*/);
-                            if (match) {
-                                let tPart = match[0].trim();
-                                let ePart = nameStr.replace(match[0], '').trim();
+                            let ePart = '';
+                            let tPart = '';
+                            
+                            // 1. Try splitting nicely if separated by space
+                            let matchEngFirst = nameStr.match(/^([a-zA-Z\s0-9()\-.,&:]+?)\s+([\u0E00-\u0E7F].*)$/);
+                            let matchThaiFirst = nameStr.match(/^([\u0E00-\u0E7F\s0-9()\-.,&:]+?)\s+([a-zA-Z].*)$/);
+
+                            if (matchEngFirst) {
+                                ePart = matchEngFirst[1].trim();
+                                tPart = matchEngFirst[2].trim();
+                            } else if (matchThaiFirst) {
+                                tPart = matchThaiFirst[1].trim();
+                                ePart = matchThaiFirst[2].trim();
+                            } else {
+                                // 2. Fallback if no clean space separation
+                                let match = nameStr.match(/[\u0E00-\u0E7F][\u0E00-\u0E7F0-9\s()—-]*?(?:(?:[IVX]+|[A-Za-z])(?=\s*$|\s))?/);
+                                if (match) {
+                                    tPart = match[0].trim();
+                                    ePart = nameStr.replace(match[0], '').trim();
+                                }
+                            }
+
+                            if (ePart && tPart) {
                                 ePart = ePart.replace(/^[-:]\s*|\s*[-:]$/g, '').trim(); // Remove leading/trailing dashes
                                 tPart = tPart.replace(/^[-:]\s*|\s*[-:]$/g, '').trim();
 
@@ -617,9 +636,9 @@ $wCount = $stats['w_count'];
                     let maxCredits = 22;
                     let totalCredsEl = document.getElementById('totalCredits');
                     if (totalCreds > maxCredits) {
-                        totalCredsEl.innerHTML = `<span class="text-danger">${totalCreds} (เกินหน่วยกิต)</span>`;
+                        totalCredsEl.innerHTML = `<span class="text-danger text-nowrap">${totalCreds} <span style="font-size: 0.8em; font-weight: 500;">(เกินหน่วยกิต)</span></span>`;
                     } else {
-                        totalCredsEl.textContent = `${totalCreds}`;
+                        totalCredsEl.innerHTML = `<span class="text-nowrap">${totalCreds}</span>`;
                     }
                 }
                 
