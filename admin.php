@@ -192,6 +192,7 @@ $prereqs_result = $conn->query("
                 <li><a href="index.php"><i class="bi bi-grid-1x2"></i> กลับหน้าผู้ใช้ (Home)</a></li>
                 <li class="divider"></li>
                 <li class="active"><a href="admin.php"><i class="bi bi-gear"></i> จัดการรายวิชา / ตัวต่อ</a></li>
+                <li><a href="admin_plan.php"><i class="bi bi-calendar-check"></i> จัดการแผนแต่ละเทอม</a></li>
                 <li class="divider"></li>
                 <li><a href="logout.php" class="text-danger"><i class="bi bi-box-arrow-left"></i> ออกจากระบบ</a></li>
             </ul>

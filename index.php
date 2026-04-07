@@ -78,9 +78,7 @@ $wCount = $stats['w_count'];
             border-radius: 20px;
             padding: 40px;
             color: white;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+            box-shadow: 0 10px 30px rgba(0, 106, 49, 0.2);
             box-shadow: 0 10px 30px rgba(0, 106, 49, 0.2);
             margin-top: 30px;
         }
@@ -275,15 +273,39 @@ $wCount = $stats['w_count'];
         </div>
 
         <div class="ai-action-bar">
-            <div>
-                <h2 class="fw-bold mb-2"><i class="bi bi-magic"></i> ถึงเวลาจัดตารางเทอม 2/2568</h2>
-                <p class="mb-0 fs-5 opacity-75">ให้ระบบคำนวณแผนการเรียนที่สมดุลที่สุด เพื่อดึงเกรดและป้องกันการพ้นสภาพ</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <input type="text" id="inputFailedCourse" class="form-control" style="max-width:200px;" placeholder="รหัสวิชาที่ติด F/W">
-                <button id="btnGeneratePlan" class="btn-ai shadow-sm">
-                    ✨ ให้ AI สร้างแผนการเรียน
-                </button>
+            <div class="row align-items-center">
+                <div class="col-xl-6 col-lg-12 mb-4 mb-xl-0">
+                    <h2 class="fw-bold mb-2"><i class="bi bi-magic"></i> ถึงเวลาจัดตารางให้ตัวเอง</h2>
+                    <p class="mb-0 fs-5 opacity-75">ให้ระบบคำนวณแผนการเรียนที่ดีที่สุด โดยอิงจากแผนมาตรฐานของเทอมที่คุณกำลังจะเรียน</p>
+                </div>
+                <div class="col-xl-7 col-lg-12 d-flex gap-2 flex-wrap justify-content-xl-end justify-content-start align-items-end">
+                    <div style="flex: 1; min-width: 130px; max-width: 150px;">
+                        <label class="text-white opacity-75 mb-1" style="font-size: 0.80rem; margin-left: 12px;"><i class="bi bi-calendar-event"></i> เลือกปี/เทอม</label>
+                        <select id="targetTerm" class="form-select shadow-sm w-100" style="height: 50px; border-radius: 25px; padding-left: 15px; font-weight: bold; color: #006A31;">
+                            <option value="1_1">ปี 1 เทอม 1</option>
+                            <option value="1_2">ปี 1 เทอม 2</option>
+                            <option value="2_1">ปี 2 เทอม 1</option>
+                            <option value="2_2" selected>ปี 2 เทอม 2</option>
+                            <option value="3_1">ปี 3 เทอม 1</option>
+                            <option value="3_2">ปี 3 เทอม 2</option>
+                            <option value="4_1">ปี 4 เทอม 1</option>
+                            <option value="4_2">ปี 4 เทอม 2</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1; min-width: 130px; max-width: 160px;">
+                        <label class="text-white opacity-75 mb-1" style="font-size: 0.80rem; margin-left: 12px;"><i class="bi bi-x-circle"></i> ติด F / ตก</label>
+                        <input type="text" id="inputFCourse" class="form-control shadow-sm w-100" style="height: 50px; border-radius: 25px; padding-left: 15px;" placeholder="เช่น 02739112">
+                    </div>
+                    <div style="flex: 1; min-width: 130px; max-width: 160px;">
+                        <label class="text-white opacity-75 mb-1" style="font-size: 0.80rem; margin-left: 12px;"><i class="bi bi-dash-circle"></i> ถอน / ติด W</label>
+                        <input type="text" id="inputWCourse" class="form-control shadow-sm w-100" style="height: 50px; border-radius: 25px; padding-left: 15px;" placeholder="เช่น 01355101">
+                    </div>
+                    <div class="pb-auto">
+                        <button id="btnGeneratePlan" class="btn-ai shadow-sm" style="height: 50px; padding: 0 20px; font-size: 1.1rem; border-radius: 25px; white-space: nowrap;">
+                            ✨ จัดตาราง!
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -295,11 +317,34 @@ $wCount = $stats['w_count'];
             </div>
         </div>
 
-        <!-- ส่วนแสดงผลแผนการเรียนจาก AI (Moved up for better visibility) -->
         <div id="planResult" class="mt-4" style="display:none;">
-            <h5 class="fw-bold mb-3">แผนการเรียนที่ AI แนะนำ</h5>
-            <div id="planMessage" class="mb-2"></div>
-            <ul id="planList" class="list-group"></ul>
+            <h5 class="fw-bold mb-3">แผนการศึกษาที่ AI แนะนำ (สำหรับภาคการศึกษาถัดไป)</h5>
+            <div id="planMessage" class="mb-4"></div>
+            
+            <div id="planTableContainer">
+                <p class="fw-bold mb-2">โครงสร้างแผนการศึกษา <span class="fw-normal text-muted" style="font-size:0.9rem;">(หน่วยกิต)</span></p>
+                <div class="table-responsive bg-white p-4 rounded shadow-sm border">
+                    <table class="table table-borderless table-hover align-middle mb-0">
+                        <thead class="border-bottom text-muted" style="font-size: 0.9rem;">
+                            <tr>
+                                <th style="width: 15%;" class="ps-3 fw-medium">รหัสวิชา</th>
+                                <th style="width: 40%;" class="fw-medium">ชื่อวิชา</th>
+                                <th style="width: 35%;" class="fw-medium">หมายเหตุ</th>
+                                <th style="width: 10%;" class="pe-3 text-end fw-medium">หน่วยกิต</th>
+                            </tr>
+                        </thead>
+                        <tbody id="planTableBody">
+                            <!-- JS will populate rows here -->
+                        </tbody>
+                        <tfoot style="border-top: 1px solid #ddd;">
+                            <tr>
+                                <td colspan="3" class="fw-bold text-end py-3">รวม</td>
+                                <td class="fw-bold text-end py-3" id="totalCredits"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <div class="mt-4" id="criticalAlertContainer" style="display:none;">
@@ -312,7 +357,7 @@ $wCount = $stats['w_count'];
                         <p class="text-muted mb-0 small" id="criticalDesc">หากไม่ผ่านในเทอมนี้ จะไม่สามารถลงเรียน Algorithm Analysis ในเทอมหน้าได้</p>
                     </div>
                 </div>
-                <button class="btn btn-outline-dark btn-sm rounded-pill px-3" onclick="window.location.href='curriculum.php?highlight=' + document.getElementById('inputFailedCourse').value.trim()">ดูโครงสร้างวิชา</button>
+                <button class="btn btn-outline-dark btn-sm rounded-pill px-3" onclick="window.location.href='curriculum.php?highlight=' + encodeURIComponent(document.getElementById('inputFCourse').value.trim() || document.getElementById('inputWCourse').value.trim())">ดูโครงสร้างวิชา</button>
             </div>
         </div>
         <hr class="mt-5 mb-4 text-muted">
@@ -320,20 +365,22 @@ $wCount = $stats['w_count'];
         <?php if ($totalRecords > 0): ?>
         <div class="mt-4">
             <h5 class="fw-bold mb-3">รายการล่าสุด</h5>
-            <table class="table table-striped">
+            <table class="table table-striped align-middle">
                 <thead>
-                    <tr><th>รหัสนิสิต</th><th>รหัสวิชา</th><th>เกรด</th><th>จัดการ</th></tr>
+                    <tr><th>รหัสวิชา</th><th>เกรดที่ติด</th><th>ผู้ทำรายการ</th><th>จัดการ</th></tr>
                 </thead>
                 <tbody>
                     <?php
                     $recent_sql = "SELECT student_id, failed_course, grade FROM student_records ORDER BY created_at DESC LIMIT 5";
                     $res = $conn->query($recent_sql);
                     while ($row = $res->fetch_assoc()) {
+                        $displayName = ($row['student_id'] === 'ผู้ใช้งานทั่วไป' || empty($row['student_id'])) ? 'ผู้ใช้งานทั่วไป' : 'นิสิต (ซ่อนตัวตน)';
+                        $gradeColor = $row['grade'] == 'F' ? 'danger' : 'warning';
                         echo "<tr>
-                                <td>{$row['student_id']}</td>
-                                <td>{$row['failed_course']}</td>
-                                <td>{$row['grade']}</td>
-                                <td><button class='btn btn-sm btn-outline-success rounded-pill px-3' onclick='autoTriggerPlan(\"{$row['failed_course']}\")'><i class='bi bi-magic'></i> สร้างแผน</button></td>
+                                <td><span class='badge bg-dark bg-opacity-10 text-dark border'>{$row['failed_course']}</span></td>
+                                <td><span class='text-{$gradeColor} fw-bold'>{$row['grade']}</span></td>
+                                <td><span class='text-muted'><i class='bi bi-person-circle'></i> {$displayName}</span></td>
+                                <td><button class='btn btn-sm btn-outline-success rounded-pill px-3 shadow-sm' onclick='autoTriggerPlan(\"{$row['failed_course']}\", \"{$row['grade']}\")'><i class='bi bi-magic'></i> สร้างแผน</button></td>
                               </tr>";
                     }
                     ?>
@@ -440,44 +487,147 @@ $wCount = $stats['w_count'];
         // ฟังก์ชันติดต่อ endpoint สร้างตารางเรียน
         async function generatePlan() {
             // อ่านวิชาที่ผู้ใช้กรอก (ถ้ามี)
-            const failedCourse = document.getElementById('inputFailedCourse').value.trim();
+            const failedCourseF = document.getElementById('inputFCourse').value.trim();
+            const failedCourseW = document.getElementById('inputWCourse').value.trim();
+            const targetTerm = document.getElementById('targetTerm').value;
             
             // เตรียมหน้าจอส่วนแผน
             const planSection = document.getElementById('planResult');
             const planMsgEl = document.getElementById('planMessage');
-            const planListEl = document.getElementById('planList');
+            const tableBody = document.getElementById('planTableBody');
+            const tableContainer = document.getElementById('planTableContainer');
             const criticalContainer = document.getElementById('criticalAlertContainer');
             
             if(criticalContainer) criticalContainer.style.display = 'none';
             planSection.style.display = 'block';
-            planListEl.innerHTML = '';
-            planMsgEl.innerHTML = `<span class="text-muted" style="font-style: italic;">กำลังสร้างแผนการเรียนให้คุณ... ⏳</span>`;
+            if (tableBody) tableBody.innerHTML = '';
+            if (tableContainer) tableContainer.style.display = 'none'; // ซ่อนตารางไว้ก่อนตอนกำลังโหลด
+            planMsgEl.innerHTML = `<span class="text-muted" style="font-style: italic;">กำลังสร้างแผนการศึกษาให้คุณ... ⏳</span>`;
 
             try {
                 const resp = await fetch('http://localhost:5000/api/plan', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ failed_course: failedCourse })
+                    body: JSON.stringify({ 
+                        failed_course_f: failedCourseF,
+                        failed_course_w: failedCourseW,
+                        target_term: targetTerm 
+                    })
                 });
                 if (!resp.ok) throw new Error(`status ${resp.status}`);
                 const data = await resp.json();
 
-                // แสดงผลในแผนบนหน้าเว็บ
-                planMsgEl.textContent = data.message;
-                if (Array.isArray(data.plan)) {
+                // ลบการแสดงผลข้อความจาก AI
+                planMsgEl.innerHTML = '';
+                
+                const tableBody = document.getElementById('planTableBody');
+                const tableContainer = document.getElementById('planTableContainer');
+                tableBody.innerHTML = '';
+                
+                // ตรวจสอบว่ามีวิชานี้ในระบบหรือไม่
+                const allNotFound = data.plan.length > 0 && data.plan.every(item => item.type === "Not Found");
+                if (data.plan.length === 0 || allNotFound) {
+                    tableContainer.style.display = 'none';
+                } else {
+                    tableContainer.style.display = 'block';
+                    let totalCreds = 0;
                     data.plan.forEach(item => {
-                        const li = document.createElement('li');
-                        li.className = 'list-group-item';
-                        let diffStars = '⭐'.repeat(item.difficulty || 0);
-                        li.innerHTML = `<strong>${item.id} ${item.name}</strong> <span class="badge bg-success ms-2">${item.type}</span> <br> <small class="text-muted">เหตุผล: ${item.reason} | ความยาก: ${diffStars}</small>`;
-                        planListEl.appendChild(li);
+                        let credVal = item.credits !== undefined ? item.credits : 3;
+                        totalCreds += credVal;
+                        
+                        let badgeBg = 'bg-primary';
+                        let badgeText = 'text-primary';
+                        let badgeStyle = '';
+                        let rowClass = 'border-bottom';
+                        let rowStyle = '';
+                        let textStyle = '';
+
+                        if (item.type === 'Retake (F)' || item.type === 'Retake (W)') { 
+                            badgeBg = 'bg-danger'; badgeText = 'text-danger'; 
+                            rowClass += ' table-danger'; 
+                            textStyle = 'color: #dc3545;'; 
+                        }
+                        else if (item.type === 'Concurrent') { 
+                            badgeBg = 'bg-warning border border-warning'; badgeText = 'text-dark'; 
+                            rowClass += ' table-warning'; 
+                            textStyle = 'color: #856404;'; 
+                        }
+                        else if (item.type === 'Shifted') { 
+                            badgeBg = 'bg-warning'; badgeText = ''; badgeStyle = 'color: #d97706; font-weight: bold; background-color: #fef3c7;'; 
+                            rowStyle = 'background-color: #fffdf0;'; // light warm background
+                            textStyle = 'color: #d97706;'; // orange text
+                        }
+                        else if (item.type === 'Not Found') { 
+                            badgeBg = 'bg-secondary'; badgeText = 'text-danger'; 
+                            rowClass += ' table-secondary'; 
+                        }
+                        
+                        const tr = document.createElement('tr');
+                        tr.className = rowClass;
+                        if (rowStyle) tr.style.cssText = rowStyle;
+                        
+                        let noteHtml = '';
+                        if (item.type !== 'Normal' && item.reason && item.reason !== 'แผนการเรียนปกติ') {
+                            let noteIcon = item.type === 'Not Found' ? 'bi-x-circle' : 'bi-exclamation-circle';
+                            noteHtml = `<span style="font-size: 0.85rem; ${textStyle} opacity: 0.85;"><i class="bi ${noteIcon}"></i> ${item.reason}</span>`;
+                        }
+
+                        let nameStr = item.name.trim();
+                        let courseNameHtml = '';
+                        let hasThai = /[\u0E00-\u0E7F]/.test(nameStr);
+                        let hasEng = /[a-zA-Z]/.test(nameStr);
+
+                        if (hasThai && hasEng) {
+                            let match = nameStr.match(/[\u0E00-\u0E7F][\u0E00-\u0E7F0-9\s()—-]*/);
+                            if (match) {
+                                let tPart = match[0].trim();
+                                let ePart = nameStr.replace(match[0], '').trim();
+                                ePart = ePart.replace(/^[-:]\s*|\s*[-:]$/g, '').trim(); // Remove leading/trailing dashes
+                                tPart = tPart.replace(/^[-:]\s*|\s*[-:]$/g, '').trim();
+
+                                courseNameHtml = `
+                                    <div style="font-weight: 600; font-size: 0.95rem;">
+                                        ${ePart}
+                                        <span class="badge ${badgeBg} bg-opacity-10 ${badgeText} ms-1" style="font-size:0.65rem; vertical-align: text-bottom; ${badgeStyle}">${item.type}</span>
+                                    </div>
+                                    <div style="font-size: 0.8rem; margin-top: 2px; opacity: 0.85;">${tPart}</div>
+                                `;
+                            }
+                        } 
+                        
+                        if (!courseNameHtml) {
+                            courseNameHtml = `
+                                ${nameStr}
+                                <span class="badge ${badgeBg} bg-opacity-10 ${badgeText} ms-2" style="font-size:0.7rem; ${badgeStyle}">${item.type}</span>
+                            `;
+                        }
+
+                        // เลียนแบบรูปแบบเอกสารทางการ
+                        tr.innerHTML = `
+                            <td class="ps-3 fw-medium" style="${textStyle}">${item.id}</td>
+                            <td class="pe-4" style="${textStyle}">
+                                ${courseNameHtml}
+                            </td>
+                            <td>${noteHtml}</td>
+                            <td class="text-end pe-3 fw-bold" style="font-size: 1.1rem; ${textStyle}">${credVal > 0 ? credVal : '-'}</td>
+                        `;
+                        tableBody.appendChild(tr);
                     });
+                    // แสดงยอดรวมหน่วยกิตและแจ้งเตือนถ้าเกิน
+                    let maxCredits = 22;
+                    let totalCredsEl = document.getElementById('totalCredits');
+                    if (totalCreds > maxCredits) {
+                        totalCredsEl.innerHTML = `<span class="text-danger">${totalCreds} (เกินหน่วยกิต)</span>`;
+                    } else {
+                        totalCredsEl.textContent = `${totalCreds}`;
+                    }
                 }
                 
                 const criticalContainer = document.getElementById('criticalAlertContainer');
                 if (data.is_critical) {
                     document.getElementById('criticalTitle').textContent = `ตรวจสอบพบสายวิชาวิกฤต (ตัวต่อ ${data.chain_length-1} ตัว)`;
-                    document.getElementById('criticalDesc').textContent = `เส้นทางบังคับเรียนก่อนจบ: ${data.chain_courses.join(' -> ')}`;
+                    let pathHtml = data.chain_paths.map(p => `• ${p}`).join('<br>');
+                    document.getElementById('criticalDesc').innerHTML = `เส้นทางบังคับเรียนก่อนจบ:<br>${pathHtml}`;
                     criticalContainer.style.display = 'block';
                 } else {
                     criticalContainer.style.display = 'none';
@@ -486,8 +636,8 @@ $wCount = $stats['w_count'];
             } catch (err) {
                 console.error('plan fetch failed', err);
                 let mock = 'ระบบ AI ยังไม่พร้อมสร้างแผนครับ ลองรัน backend python ก่อน 😊';
-                if (failedCourse) {
-                    mock = `ไม่สามารถสร้างแผนได้ แต่ถ้าคุณติด ${failedCourse} ลองเรียน GenEd เพื่อ Balance ดูนะ`; 
+                if (failedCourseF || failedCourseW) {
+                    mock = `ไม่สามารถสร้างแผนได้ แต่ถ้าคุณติด F/W ลองปรึกษาอาจารย์ที่ปรึกษาดูนะครับ`; 
                 }
                 const planMsgEl = document.getElementById('planMessage');
                 planMsgEl.innerHTML = `<span class="text-danger">${mock}</span>`;
@@ -500,8 +650,15 @@ $wCount = $stats['w_count'];
         });
 
         // ฟังก์ชัน Trigger สร้างแผนทันที (จากตาราง/ปุ่มอื่นๆ)
-        function autoTriggerPlan(courseId) {
-            document.getElementById('inputFailedCourse').value = courseId;
+        function autoTriggerPlan(courseId, grade = 'F') {
+            document.getElementById('inputFCourse').value = '';
+            document.getElementById('inputWCourse').value = '';
+            
+            if (grade === 'W') {
+                document.getElementById('inputWCourse').value = courseId;
+            } else {
+                document.getElementById('inputFCourse').value = courseId;
+            }
             document.getElementById('planResult').scrollIntoView({ behavior: 'smooth' });
             generatePlan();
         }
@@ -509,7 +666,7 @@ $wCount = $stats['w_count'];
         // กรณี Redirect มาจากหน้าแจ้งปัญหาแล้วส่งพารามิเตอร์มาดึงแผนอัตโนมัติ
         <?php if(isset($_GET['auto_plan']) && !empty($_GET['auto_plan'])): ?>
         window.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => autoTriggerPlan("<?php echo htmlspecialchars($_GET['auto_plan']); ?>"), 800);
+            setTimeout(() => autoTriggerPlan("<?php echo htmlspecialchars($_GET['auto_plan']); ?>", "<?php echo htmlspecialchars($_GET['grade'] ?? 'F'); ?>"), 800);
         });
         <?php endif; ?>
     </script>

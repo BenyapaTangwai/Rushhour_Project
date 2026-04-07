@@ -141,13 +141,8 @@
             
             <form action="save_data.php" method="POST">
                 <div class="mb-3">
-                    <label class="form-label fw-bold text-dark">รหัสนิสิต</label>
-                    <input type="text" name="student_id" class="form-control" placeholder="เช่น 673020XXXX" required>
-                </div>
-                
-                <div class="mb-3">
                     <label class="form-label fw-bold text-dark">รหัสวิชาที่มีปัญหา (ติด F หรือ W)</label>
-                    <input type="text" name="failed_course" class="form-control" placeholder="เช่น 01417167" required>
+                    <input type="text" name="failed_course" class="form-control" placeholder="ระบุได้หลายวิชา คั่นด้วยจุลภาค เช่น 01418113, 01417167" required>
                 </div>
 
                 <div class="mb-4">

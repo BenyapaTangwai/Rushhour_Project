@@ -20,7 +20,24 @@ def get_db_connection():
         ssl_disabled=False
     )
 
-def analyze_critical_path(failed_course):
+def fetch_curriculum(year, semester):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT cp.course_id, c.course_name, c.credits, c.difficulty 
+            FROM curriculum_plan cp
+            JOIN courses c ON cp.course_id = c.course_id
+            WHERE cp.year = %s AND cp.semester = %s
+        """, (year, semester))
+        plan = cursor.fetchall()
+        conn.close()
+        return plan
+    except Exception as e:
+        print("Curriculum Fetch Error:", e)
+        return []
+
+def analyze_critical_path(failed_courses_list):
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
@@ -39,70 +56,31 @@ def analyze_critical_path(failed_course):
             G.add_edge(p['prereq_id'], p['course_id']) # prereq_id -> course_id
             
         is_critical = False
-        longest_chain = 0
-        chain_courses = []
+        max_chain_length = 0
+        all_chain_paths = []
         
-        if failed_course in G:
-            # Find all simple paths to leaf nodes (courses that don't unlock anything else)
-            leaves = [node for node in G.nodes if G.out_degree(node) == 0]
-            for leaf in leaves:
-                if nx.has_path(G, failed_course, leaf):
-                    paths = list(nx.all_simple_paths(G, failed_course, leaf))
-                    for p in paths:
-                        if len(p) > longest_chain:
-                            longest_chain = len(p)
-                            chain_courses = p
+        for failed_course in failed_courses_list:
+            if failed_course in G:
+                # Find all simple paths to leaf nodes
+                leaves = [node for node in G.nodes if G.out_degree(node) == 0]
+                for leaf in leaves:
+                    if nx.has_path(G, failed_course, leaf):
+                        paths = list(nx.all_simple_paths(G, failed_course, leaf))
+                        for p in paths:
+                            if len(p) > max_chain_length:
+                                max_chain_length = len(p)
+                            if len(p) >= 2: 
+                                is_critical = True
                             
-            # We define Critical Path if there are >= 2 courses unlocked in sequence
-            if longest_chain >= 2: 
-                is_critical = True
+                            path_str = " -> ".join(p)
+                            if path_str not in all_chain_paths:
+                                all_chain_paths.append(path_str)
                 
-        return is_critical, longest_chain, chain_courses, courses
+        return is_critical, max_chain_length, all_chain_paths, courses, prereqs
     
     except Exception as e:
         print("DB Analyze Error:", e)
-        return False, 0, [], {}
-
-def generate_heuristic_plan(failed_course, is_critical, chain_courses, all_courses):
-    plan_courses = []
-    
-    # Constraint 1: Must retake the failed course
-    if failed_course in all_courses:
-        name = all_courses[failed_course]['course_name']
-        plan_courses.append({
-            "id": failed_course, 
-            "name": name, 
-            "type": "Retake", 
-            "reason": "วิชาบังคับที่ตก (ต้องแก้)", 
-            "difficulty": all_courses[failed_course].get('difficulty', 3)
-        })
-    else:
-        plan_courses.append({
-            "id": failed_course, 
-            "name": "Unknown Course", 
-            "type": "Retake", 
-            "reason": "วิชาบังคับที่ตก (ต้องแก้)", 
-            "difficulty": 3
-        })
-        
-    # Heuristic Load Balancing
-    # Target difficulty per term shouldn't exceed ~10
-    current_difficulty = plan_courses[0]['difficulty']
-    
-    # Mix with easy GenEd to pull up GPA
-    geneds = ["02001000", "02102000"]
-    for g in geneds:
-        if current_difficulty <= 8 and g in all_courses:
-            plan_courses.append({
-                "id": g, 
-                "name": all_courses[g]['course_name'], 
-                "type": "GenEd", 
-                "reason": "ผสมวิชาดึงเกรด/ลดภาระสมอง",
-                "difficulty": all_courses[g].get('difficulty', 1)
-            })
-            current_difficulty += all_courses[g].get('difficulty', 1)
-            
-    return plan_courses
+        return False, 0, [], {}, []
 
 @app.route('/api/chat', methods=['POST'])
 def chat_with_ai():
@@ -131,38 +109,143 @@ def chat_with_ai():
 @app.route('/api/plan', methods=['POST'])
 def generate_plan():
     data = request.json or {}
-    failed_course = data.get('failed_course', '01418113') # Default for testing
+    failed_course_f_raw = data.get('failed_course_f', '')
+    failed_course_w_raw = data.get('failed_course_w', '')
+    target_term = data.get('target_term', '2_2')
     
-    # 1. Symbolic AI: Build Graph and find Critical Path
-    is_critical, chain_length, chain_courses, all_courses = analyze_critical_path(failed_course)
-    
-    # 2. CSP / Heuristic: Generate balanced plan
-    plan_courses = generate_heuristic_plan(failed_course, is_critical, chain_courses, all_courses)
-    
-    # 3. Generative AI (LLM): Explain the plan
-    system_context = f"นักศึกษาติด F วิชารหัส {failed_course}. "
-    if is_critical:
-        system_context += f"วิชานี้เป็น 'สายวิชาวิกฤต (Critical Path)' มีวิชาที่เป็นตัวต่ออีกคือ {chain_courses}. "
-    else:
-        system_context += "วิชานี้ไม่ใช่สายวิกฤต ไม่กระทบการจบช้ามากนัก. "
+    # Parse target term (e.g. 2_2 -> Year 2, Sem 2)
+    t_parts = target_term.split('_')
+    t_year = int(t_parts[0]) if len(t_parts) >= 1 else 2
+    t_sem = int(t_parts[1]) if len(t_parts) >= 2 else 2
+
+    # Parse and combine failed courses input
+    failed_courses_dict = {}
+    for x in failed_course_f_raw.replace(' ', ',').split(','):
+        if x.strip(): failed_courses_dict[x.strip()] = 'F'
+    for x in failed_course_w_raw.replace(' ', ',').split(','):
+        if x.strip(): failed_courses_dict[x.strip()] = 'W'
         
-    system_context += "ระบบจัดผลออมามีวิชาให้เรียนแก้ตัว ควบกับ GenEd เพื่อดึงเกรด. จงอธิบายแผนนี้สั้นๆ เป็นโค้ชให้กำลังใจแก่นักศึกษา (ใช้ข้อความไม่เกิน 3-4 บรรทัด)"
+    failed_courses_list = list(failed_courses_dict.keys())
     
+    # 1. Analyze properties of failed courses
+    is_critical, chain_length, chain_paths, all_courses, prereqs = analyze_critical_path(failed_courses_list)
+    
+    # 2. Fetch standard base plan for the target term
+    base_plan = fetch_curriculum(t_year, t_sem)
+    
+    plan_courses = []
+    total_credits = 0
+    max_credits = 22
+    
+    # Blocked courses due to failed prerequisites
+    blocked_courses = {}
     try:
-        coach_response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=system_context
-        )
-        coach_message = coach_response.text
-    except:
-        coach_message = "เกิดหลุมอากาศในการปั่น AI Coach ครับ แต่แผนการเรียนใหม่ของคุณถูกจัดเตรียมไว้แล้ว โชคดีกับการลงทะเบียน!"
+        import networkx as nx
+        G = nx.DiGraph()
+        for p in prereqs:
+            G.add_edge(p['prereq_id'], p['course_id'])
+            
+        for failed_course in failed_courses_list:
+            status = failed_courses_dict[failed_course]
+            
+            if failed_course in G:
+                descendants = nx.descendants(G, failed_course)
+                for desc in descendants:
+                    # 'W' strictly blocks, so it takes precedence over 'F'
+                    current_status = blocked_courses.get(desc, {}).get('status')
+                    if current_status != 'W':
+                        blocked_courses[desc] = {
+                            'prereq_id': failed_course,
+                            'status': status
+                        }
+    except Exception as e:
+        print("Prereq blocking error:", e)
+
+    # A. Add Failed Courses First (Retake)
+    for f in failed_courses_list:
+        if f in all_courses:
+            status = failed_courses_dict[f]
+            c_type = f"Retake ({status})"
+            c = all_courses[f]
+            cr = c.get('credits') or 3
+            plan_courses.append({
+                "id": f,
+                "name": c['course_name'],
+                "type": c_type,
+                "reason": "บังคับแก้ F (มีผลกับเกรด)" if status == 'F' else "บังคับแก้ W (ก่อนเรียนต่อ)",
+                "difficulty": c.get('difficulty', 3),
+                "credits": cr
+            })
+            total_credits += cr
+        elif f: # If user input completely invalid course
+            plan_courses.append({
+                "id": f, 
+                "name": "ไม่มีวิชานี้ในระบบ", 
+                "type": "Not Found", 
+                "reason": "รหัสผิด", 
+                "difficulty": 0,
+                "credits": 0
+            })
+            
+    # B. Add Standard Courses for this term
+    for b in base_plan:
+        c_id = b['course_id']
+        cr = b.get('credits') or 3
+        
+        # Skip if it is already manually re-added or failed
+        if any(p['id'] == c_id for p in plan_courses):
+            continue
+            
+        # Check if course is blocked by prerequisite that was failed
+        if c_id in blocked_courses:
+            blocking_info = blocked_courses[c_id]
+            blocking_prereq = blocking_info['prereq_id']
+            status = blocking_info['status']
+            
+            if status == 'W':
+                # Strictly shifted if W
+                plan_courses.append({
+                    "id": c_id,
+                    "name": b['course_name'],
+                    "type": "Shifted",
+                    "reason": f"ถูกเลื่อน (ติดตัวต่อ W: ต้องรอก่อน {blocking_prereq})",
+                    "difficulty": b.get('difficulty', 3),
+                    "credits": 0 # Dropped from this term
+                })
+                continue
+            else:
+                # Concurrent allowed if F
+                plan_courses.append({
+                    "id": c_id,
+                    "name": b['course_name'],
+                    "type": "Concurrent",
+                    "reason": f"เรียนได้ แต่ต้องเรียนควบวิชาที่ติด F ({blocking_prereq}) ตารางอาจจะหนักไป",
+                    "difficulty": b.get('difficulty', 3),
+                    "credits": cr
+                })
+                total_credits += cr
+                continue
+
+        # Check total credit limits
+        plan_courses.append({
+            "id": c_id,
+            "name": b['course_name'],
+            "type": "Normal",
+            "reason": "แผนการเรียนปกติ",
+            "difficulty": b.get('difficulty', 3),
+            "credits": cr
+        })
+        total_credits += cr
+            
+    # C. Generative AI (LLM): Excluded per user request, empty message
+    coach_message = ""
     
     return jsonify({
         "plan": plan_courses, 
         "message": coach_message,
         "is_critical": is_critical,
         "chain_length": chain_length,
-        "chain_courses": chain_courses
+        "chain_paths": chain_paths
     })
 
 @app.route('/api/graph', methods=['GET'])
@@ -177,35 +260,27 @@ def get_graph_data():
         prereqs_data = cursor.fetchall()
         conn.close()
         
-        # Get all course IDs that appear in edges
         edge_courses = set()
         for row in prereqs_data:
             edge_courses.add(row["course_id"])
             edge_courses.add(row["prereq_id"])
         
-        # Or if we want to show only mock data, since all mock edges use real IDs.
-        # It's safest to only show courses that are in edge_courses OR are difficulty >= 4
-        # to prevent 40+ isolated nodes from ruining the layout.
-        
         nodes = []
         for row in courses_data:
             if row["course_id"] not in edge_courses and row.get('difficulty', 3) < 4:
-                continue # Skip boring isolated courses
+                continue 
                 
-            # Safely get difficulty (defaults to 3 if column is missing or null in old DB)
             diff = row.get('difficulty')
             if diff is None: 
                 diff = 3
                 
-            # Color logic based on difficulty
             color = "#00a651" if diff < 5 else "#d32f2f"
             
-            # Rich HTML tooltip
             title_html = f"<div><b style='color:#333; font-size:1.1em;'>รหัสวิชา: {row['course_id']}</b><br><span style='color:#555;'>ชื่อวิชา: {row['course_name']}</span><hr style='margin:8px 0; border:0; border-top:1px solid #ddd;'><small style='color:#777;'>ระดับความโหด (Difficulty): </small> <b style='color:{color};'>{diff}/5</b></div>"
             
             nodes.append({
                 "id": row["course_id"], 
-                "label": f"{row['course_id']}\n{row['course_name']}", 
+                "label": f"{row['course_id']}\\n{row['course_name']}", 
                 "title": title_html,
                 "color": {"background": color, "border": color},
                 "font": {"color": "white"}

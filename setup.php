@@ -19,6 +19,13 @@ $queries = [
         course_id VARCHAR(15) NOT NULL,
         prereq_id VARCHAR(15) NOT NULL,
         PRIMARY KEY(course_id, prereq_id)
+    )",
+    "CREATE TABLE IF NOT EXISTS curriculum_plan (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        year INT NOT NULL,
+        semester INT NOT NULL,
+        course_id VARCHAR(15) NOT NULL,
+        UNIQUE KEY(year, semester, course_id)
     )"
 ];
 
@@ -61,6 +68,20 @@ if ($success) {
     ];
     mysqli_query($conn, "INSERT IGNORE INTO prerequisites (course_id, prereq_id) VALUES " . implode(",", $mock_prereqs));
 
-    echo "<h3>✅ เพิ่มข้อมูลรายวิชาและเงื่อนไขหลักสูตร (Mock Data) สำเร็จ!</h3>";
+    $mock_plans = [
+        "(1, 1, '01417167')",
+        "(1, 1, '01418112')",
+        "(1, 2, '01417168')",
+        "(1, 2, '01418113')",
+        "(2, 1, '01418211')",
+        "(2, 1, '01418221')",
+        "(2, 1, '01418231')",
+        "(2, 2, '01418232')",
+        "(2, 2, '02001000')",
+        "(2, 2, '02102000')"
+    ];
+    mysqli_query($conn, "INSERT IGNORE INTO curriculum_plan (year, semester, course_id) VALUES " . implode(",", $mock_plans));
+
+    echo "<h3>✅ เพิ่มข้อมูลรายวิชาและเงื่อนไขหลักสูตร และแผนการเรียนเทอมต่างๆสำเร็จ!</h3>";
 }
 ?>

@@ -3,7 +3,7 @@ include 'db.php';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
-    $student_id = $_POST['student_id'];
+    $student_id = "ผู้ใช้งานทั่วไป"; // ทำให้เป็น Anonymous ไม่ต้องระบุตัวตน
     $failed_course = $_POST['failed_course'];
     $grade = $_POST['grade'];
 
