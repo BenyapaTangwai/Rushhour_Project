@@ -420,6 +420,8 @@ $wCount = $stats['w_count'];
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     
     <script>
+        let chatHistory = [];
+
         // เปิด-ปิดหน้าต่างแชท
         function toggleChat() {
             const popup = document.getElementById('aiChatPopup');
@@ -449,31 +451,62 @@ $wCount = $stats['w_count'];
                     const response = await fetch('http://localhost:5000/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ message: msg })
+                        body: JSON.stringify({ message: msg, history: chatHistory })
                     });
+                    
+                    if (!response.ok) throw new Error("API Backend Error");
                     
                     const data = await response.json();
                     
                     // 4. เอาคำตอบจาก Python มาแสดง
                     document.getElementById(loadingId).remove();
-                    chatBox.innerHTML += `<div class="msg-bubble msg-ai">${data.reply}</div>`;
+
+                    let replyText = data.reply;
+                    
+                    // ตรวจสอบ Action Tag ให้สร้างตาราง
+                    let actionMatch = replyText.match(/\[ACTION:GENERATE(?::(\d_\d))?\]/);
+                    if (actionMatch) {
+                        let term = actionMatch[1];
+                        if (term && document.querySelector(`#targetTerm option[value="${term}"]`)) {
+                            document.getElementById('targetTerm').value = term;
+                        }
+                        replyText = replyText.replace(/\[ACTION:GENERATE(?::\d_\d)?\]/g, '').trim();
+                        setTimeout(() => document.getElementById('btnGeneratePlan').click(), 1200);
+                    }
+                    
+                    chatBox.innerHTML += `<div class="msg-bubble msg-ai">${replyText}</div>`;
                     chatBox.scrollTop = chatBox.scrollHeight;
+                    
+                    // อัปเดตประวัติการส่ง
+                    chatHistory.push({ role: "user", content: msg });
+                    chatHistory.push({ role: "model", content: replyText });
 
                 } catch (error) {
-                    // กรณีที่ยังไม่ได้รัน Python Backend (ดักไว้เพื่อให้เอาไป Demo นำเสนอได้แบบเนียนๆ)
+                    // กรณีที่ยังไม่ได้รัน Python Backend หรือ API Limit รันเกินโควต้า
                     document.getElementById(loadingId).remove();
                     
-                    // ----------------------------------------------------
-                    // (สคริปต์จำลอง) ลอจิกจำลองเผื่อ Python ไม่ได้รันอยู่
-                    // ----------------------------------------------------
-                    let mockReply = "ระบบกำลังวิเคราะห์ข้อมูลรายวิชาของคุณครับ สนใจให้จัดตารางด้วย Heuristic Search ไหม?";
-                    if (msg.includes("ติด F") || msg.includes("data struct")) {
-                        mockReply = "ไม่ต้องกังวลครับ ระบบแนะนำให้จัดตารางแบบ Load Balancing โดยจับคู่กับวิชา GenEd เพื่อดึงเกรดครับ ✨";
+                    let mockReply = "ระบบกำลังวิเคราะห์ข้อมูลรายวิชาของคุณครับ สนใจให้ช่วยจัดตารางด้วย Heuristic Search เพื่อหาทางออกที่ดีที่สุดไหม?";
+                    let termMatched = msg.match(/ปี\s*(\d)\s*เทอม\s*(\d)/);
+                    let termValue = termMatched ? `${termMatched[1]}_${termMatched[2]}` : null;
+                    
+                    if (msg.includes("ติด F") || msg.includes("data struct") || msg.includes("ร่วง") || msg.includes("ไม่ผ่าน")) {
+                        mockReply = "ไม่ต้องกังวลครับ! ถ้ารู้สึกเรียนหนักไป เราสามารถจัดตารางแบบ Load Balancing ได้ สนใจให้ช่วยจัดตารางให้ไหมครับ? ✨";
+                    } else if (msg.includes("สนใจ") || msg.includes("จัดเลย") || msg.includes("เอาเลย") || msg.includes("จัดตาราง") || termMatched) {
+                        mockReply = `เยี่ยมเลยครับ! จัดตาราง${termMatched ? `ปี ${termMatched[1]} เทอม ${termMatched[2]}` : ''} ให้ตามคำขอ ระบบกำลังค้นหาเส้นทางที่ดีที่สุด... 🪄✨ ลองเลื่อนดูตารางที่จัดให้ด้านบนได้เลยครับ!`;
+                        if (termValue && document.querySelector(`#targetTerm option[value="${termValue}"]`)) {
+                            document.getElementById('targetTerm').value = termValue;
+                        }
+                        setTimeout(() => document.getElementById('btnGeneratePlan').click(), 1500);
+                    } else if (msg.includes("ขอบคุณ") || msg.includes("โอเค") || msg.includes("แต๊ง")) {
+                        mockReply = "ยินดีช่วยเหลือเสมอครับ! ขอให้โชคดีกับการเรียนเทอมนี้นะครับ ✌️🎉";
                     }
 
                     setTimeout(() => {
                         chatBox.innerHTML += `<div class="msg-bubble msg-ai">${mockReply}</div>`;
                         chatBox.scrollTop = chatBox.scrollHeight;
+                        
+                        chatHistory.push({ role: "user", content: msg });
+                        chatHistory.push({ role: "model", content: mockReply });
                     }, 800);
                 }
             }

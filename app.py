@@ -3,6 +3,7 @@ from flask_cors import CORS
 from google import genai
 import mysql.connector
 import networkx as nx
+import re
 
 app = Flask(__name__)
 CORS(app)
@@ -82,18 +83,88 @@ def analyze_critical_path(failed_courses_list):
         print("DB Analyze Error:", e)
         return False, 0, [], {}, []
 
+def fallback_chat_response(user_message, history=None):
+    user_message = user_message.lower()
+    
+    match = re.search(r'\b(\d{8}|\d{6})\b', user_message)
+    is_asking_year_term = any(word in user_message for word in ["ปีไหน", "เทอมไหน", "ชั้นปี", "อยู่ปี", "เรียนตอน", "ปีกะเทอมไหน"])
+    
+    if not match and history and is_asking_year_term:
+        for msg in reversed(history):
+            if msg.get('role') == 'user':
+                m = re.search(r'\b(\d{8}|\d{6})\b', msg.get('content', ''))
+                if m:
+                    match = m
+                    break
+                    
+    if match:
+        course_id = match.group(1)
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            if is_asking_year_term:
+                cursor.execute("SELECT year, semester FROM curriculum_plan WHERE course_id = %s ORDER BY year ASC, semester ASC LIMIT 1", (course_id,))
+                plan = cursor.fetchone()
+                conn.close()
+                if plan:
+                    return f"วิชา {course_id} ตามแผนปกติจะอยู่ใน ปี {plan['year']} เทอม {plan['semester']} ครับ!"
+                else:
+                    return f"วิชา {course_id} ไม่มีระบุในแผนการศึกษาหลักครับ อาจจะเป็นวิชาเลือกเสรี สามารถลงตอนไหนก็ได้ครับ 😊"
+            else:
+                cursor.execute("SELECT * FROM courses WHERE course_id = %s", (course_id,))
+                course = cursor.fetchone()
+                conn.close()
+                if course:
+                    return f"อ๋อ วิชา {course_id} คือวิชา {course['course_name']} ครับ! มีหน่วยกิต {course.get('credits', 3)} หน่วยกิต ความยากระดับ {course.get('difficulty', 3)}/5 ครับ"
+                else:
+                    return f"เอ๊ะ ผมลองค้นหารหัสวิชา {course_id} ในระบบแล้วไม่เจอเลยครับ 😅 พอจะพิมพ์รหัสใหม่ได้ไหมครับ?"
+        except Exception as e:
+            print("DB Fallback Error:", e)
+            
+    term_match = re.search(r'ปี\s*(\d)\s*เทอม\s*(\d)', user_message)
+    if any(word in user_message for word in ["จัดตาราง", "เอาเลย", "จัดเลย", "สนใจ"]):
+        tag = "[ACTION:GENERATE]"
+        if term_match:
+            tag = f"[ACTION:GENERATE:{term_match.group(1)}_{term_match.group(2)}]"
+        return f"ได้เลยครับ! จัดตารางให้ตามคำขอ ระบบกำลังค้นหาเส้นทางที่ดีที่สุด... 🪄✨ {tag}"
+        
+    if term_match:
+        tag = f"[ACTION:GENERATE:{term_match.group(1)}_{term_match.group(2)}]"
+        return f"สนจัดตารางปี {term_match.group(1)} เทอม {term_match.group(2)} แน่ไหมครับ? พิมพ์ว่า 'จัดเลย' ได้เลยนะครับ! {tag}"
+        
+    if any(word in user_message for word in ["ดีครับ", "ดีจ้า", "สวัสดี", "หวัดดี", "hi", "hello"]):
+        return "สวัสดีครับ! 🎓 มีวิชาไหนที่กังวลเป็นพิเศษในเทอมหน้าไหมครับ พิมพ์รหัสวิชาถามผมได้เลย!"
+        
+    return "ช่วงนี้ชิพประมวลผล AI ของผมกำลังพักผ่อนอยู่ (API Limit 20/day) เลยเปลี่ยนโหมดมาใช้สคริปต์สำรองครับ 😅 ถ้าอยากให้จัดตารางพิมพ์ 'จัดตาราง' หรือ ถามรหัสวิชาได้เลยนะครับ (เช่น 'รู้จัก 01999041 ไหม')"
+
 @app.route('/api/chat', methods=['POST'])
 def chat_with_ai():
     data = request.json
     user_message = data.get('message', '')
+    history = data.get('history', [])
     
+    # Process history
+    conversation = ""
+    for msg in history[-6:]: # Keep last 6 messages
+        role = "StudyPath AI Coach" if msg.get("role") == "model" else "นิสิต"
+        conversation += f"{role}: {msg.get('content')}\n"
+        
+    conversation += f"นิสิต: {user_message}\n"
+
     prompt = f"""
     คุณคือ 'StudyPath AI Coach' เป็นผู้ช่วยอัจฉริยะในระบบแนะนำวิถีการเรียนใหม่เพื่อลดโอกาสพ้นสภาพนิสิต ของมหาวิทยาลัยเกษตรศาสตร์ 
-    คุณมีหน้าที่ให้คำปรึกษาเรื่องการจัดตารางเรียน การแก้ปัญหาติด F/W หรือการกระจายความยากของวิชา (Load Balancing) 
-    พูดคุยให้กำลังใจ เป็นกันเอง ใช้ภาษาวัยรุ่น Gen Z สุภาพ ไม่เกิน 3-4 บรรทัด
+    หน้าที่ของคุณ: ให้คำปรึกษาเรื่องการจัดตารางเรียน การแก้ปัญหาติด F/W หรือการกระจายความยากของวิชา (Load Balancing) 
+    บุคลิก: พูดคุยให้กำลังใจ เป็นกันเอง ใช้ภาษาวัยรุ่น Gen Z สุภาพ ไม่เกิน 3-4 บรรทัด
     
-    นิสิตพิมพ์มาว่า: "{user_message}"
-    คำตอบของคุณ:
+    เงื่อนไขพิเศษ:
+    - หากบริบทคือการที่นิสิตอยากให้ช่วยจัดตาราง หรือแก้ปัญหาเรียนไม่ผ่าน ให้เสนอว่า "สนใจให้ระบบช่วยจัดตารางด้วย Heuristic Search ไหมครับ?"
+    - ถ้านิสิตตอบตกลง (สนใจ, เอาเลย, จัดมา, โอเค) แบบชัดเจนว่าต้องการให้จัดตาราง โดยไม่ได้ระบุปีและเทอม ให้ตอบรับพร้อมลงท้ายข้อความด้วยแท็กต่อไปนี้ [ACTION:GENERATE] (ห้ามลืมแท็กนี้เด็ดขาด) เพื่อให้ระบบหน้าบ้านแสดงตาราง
+    - ถ้านิสิตระบุเจาะจงว่าต้องการจัดตารางของปีและเทอมไหน (เช่น "ปี 1 เทอม 1", "ปี 3 เทอม 2") ให้ตอบรับพร้อมลงท้ายข้อความด้วยแท็ก [ACTION:GENERATE:Y_S] โดยแทน Y ด้วยชั้นปี และ S ด้วยเทอม (เช่น [ACTION:GENERATE:1_1] หรือ [ACTION:GENERATE:3_2]) ห้ามลืมแท็กนี้เด็ดขาด เพื่อให้ระบบหน้าบ้านดึงข้อมูลปรับปี/เทอมได้ถูกต้อง
+    
+    ประวัติการสนทนาล่าสุด:
+    {conversation}
+    
+    StudyPath AI Coach:
     """
 
     try:
@@ -103,7 +174,9 @@ def chat_with_ai():
         )
         return jsonify({"reply": response.text})
     except Exception as e:
-        return jsonify({"reply": "ระบบ AI ของผมกำลังพักประมวลผลแป๊บนึงครับ ลองถามใหม่ดูนะ 😅"})
+        print("AI Chat Error (Fallback Triggered):", e)
+        fallback_reply = fallback_chat_response(user_message, history)
+        return jsonify({"reply": fallback_reply})
 
 
 @app.route('/api/plan', methods=['POST'])
